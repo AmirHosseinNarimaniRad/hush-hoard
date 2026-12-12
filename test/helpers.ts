@@ -78,7 +78,13 @@ const KMS_ERRORS = [
   "InvalidKMSSignatures()",
   "KMSSignatureThresholdNotReached(uint256)",
   "KMSZeroSignature()",
-].map((sig) => ethers.id(sig).slice(2, 10));
+  // OpenZeppelin ECDSA, called by the KMS verifier to recover each signer: random proof bytes can fail here first.
+  "ECDSAInvalidSignature()",
+  "ECDSAInvalidSignatureLength(uint256)",
+  "ECDSAInvalidSignatureS(bytes32)",
+];
+const KMS_SELECTORS = KMS_ERRORS.map((sig) => ethers.id(sig).slice(2, 10));
+const KMS_NAMES = KMS_ERRORS.map((sig) => sig.slice(0, sig.indexOf("(")).toLowerCase());
 
 /** Asserts that a transaction is rejected by KMS proof verification (not by any other check). */
 export async function expectKmsRejection(tx: Promise<unknown>) {
@@ -87,7 +93,9 @@ export async function expectKmsRejection(tx: Promise<unknown>) {
   } catch (e: unknown) {
     const err = e as { data?: string; message?: string };
     const text = `${err.data ?? ""} ${err.message ?? ""}`.toLowerCase();
-    if (KMS_ERRORS.some((sel) => text.includes(sel))) return;
+    // The node reports a decoded error by name ("custom error 'X'"), a raw revert by its selector.
+    if (KMS_SELECTORS.some((sel) => text.includes(sel))) return;
+    if (KMS_NAMES.some((name) => text.includes(`custom error '${name}`))) return;
     throw new Error(`Reverted, but not by KMS verification: ${err.message}`);
   }
   throw new Error("Expected a KMS verification revert, but the transaction succeeded");
