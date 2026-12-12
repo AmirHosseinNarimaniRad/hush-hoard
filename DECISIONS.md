@@ -94,3 +94,6 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     funding flow) sends them; MetaMask then only asks for the moves. `sendTx(..., relay)` simulates and signs with the
     session key; without a funded helper (below 0.002 ETH) it falls back to MetaMask. With a helper, proofs recovered
     after a refresh are also recorded without a click. "Return helper ETH" sends the rest back to the funder.
+25. **Queued moves are released by an effect too.** Found while measuring prompts: a move clicked while the screen still
+    showed the previous round (its proof already recorded, poll not yet refreshed) was queued with nothing left to send
+    it. An effect now sends a queued move whenever the chain is open for moves and no proof is in flight.

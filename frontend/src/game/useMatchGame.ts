@@ -353,6 +353,18 @@ export function useMatchGame(id: bigint) {
     if (round > r.round || phase >= Phase.AwaitingFinal) putResult({ ...r, submit: "done" });
   }, [state]);
 
+  // Release a queued move once the chain is open for moves and no proof is still on its way. Covers the case where
+  // the move was queued from a render that still showed the previous round, after its proof had already landed.
+  useEffect(() => {
+    const next = queuedRef.current;
+    const r = resultRef.current;
+    if (!state || !next || busy.current.has("finalizeRound")) return;
+    if (state.match.phase === Phase.Acting && (!r || r.submit === "done")) {
+      putQueued(null);
+      void runMoveRef.current(next);
+    }
+  }, [state, result, queued]);
+
   // Clear the waiting panel once a round has been verified and recorded.
   useEffect(() => {
     if (flight?.step === "verified" && result?.round === flight.round && result.submit === "done") {
