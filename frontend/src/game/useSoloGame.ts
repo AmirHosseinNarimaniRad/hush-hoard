@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { useAccount } from "wagmi";
 import { walletErrorMessage } from "../wallet";
+import { SESSION_ID } from "../config";
 import { usePreparedGrabs } from "./preparedGrabs";
 import {
   MAX_ROUNDS,
@@ -59,7 +60,8 @@ function friendly(error: unknown): string {
 
 export function useSoloGame(id: bigint) {
   const sdk = useZamaSDK();
-  const { address } = useAccount();
+  const { address, connector } = useAccount();
+  const signHint = connector?.id === SESSION_ID ? "Signing…" : "Confirm in your wallet";
   const queryClient = useQueryClient();
 
   const query = useQuery({
@@ -224,10 +226,10 @@ export function useSoloGame(id: bigint) {
         const onSent = () => setFlight((f) => (f ? { ...f, detail: "Waiting for the block…" } : f));
         if (move.kind === "grab") {
           const { enc } = await grabs.take(move.amount, address);
-          setFlight((f) => (f ? { ...f, detail: "Confirm in your wallet" } : f));
+          setFlight((f) => (f ? { ...f, detail: signHint } : f));
           receipt = await sendTx("grab", [id, enc.encryptedValues[0], enc.inputProof], address, onSent);
         } else {
-          setFlight((f) => (f ? { ...f, detail: "Confirm in your wallet" } : f));
+          setFlight((f) => (f ? { ...f, detail: signHint } : f));
           receipt = await sendTx(move.kind, [id], address, onSent);
         }
         const pending = eventsOf(receipt).find((e) => e.eventName === "RoundPending");
@@ -242,7 +244,7 @@ export function useSoloGame(id: bigint) {
         refresh().catch(() => {});
       }
     },
-    [address, grabs, id, listen, refresh],
+    [address, grabs, id, listen, refresh, signHint],
   );
   runMoveRef.current = runMove;
 

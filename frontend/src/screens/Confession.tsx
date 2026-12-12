@@ -1,5 +1,6 @@
 import { useAccount } from "wagmi";
 import { sprite } from "../assets";
+import { useWallet } from "../wallet";
 import { EXPLORER } from "../config";
 import { Action, Phase } from "../game/chain";
 import { buildConfession, type ConfessionSeat } from "../game/confession";
@@ -133,6 +134,7 @@ function cell(s: ConfessionSeat, g: number | null, r: number) {
 }
 
 function FinalizeStatus({ game, settled }: { game: Game; settled: boolean }) {
+  const wallet = useWallet();
   const f = game.final;
   if (settled && (!f || f.submit === "done" || f.submit === "idle"))
     return (
@@ -152,7 +154,9 @@ function FinalizeStatus({ game, settled }: { game: Game; settled: boolean }) {
   if (!f) return null;
   const text =
     f.submit === "sending"
-      ? "Recording the result on-chain: confirm in your wallet."
+      ? wallet.isSession
+        ? "Recording the result on-chain…"
+        : "Recording the result on-chain: confirm in your wallet."
       : f.submit === "confirming"
         ? "Recording the result on-chain…"
         : f.submit === "failed"

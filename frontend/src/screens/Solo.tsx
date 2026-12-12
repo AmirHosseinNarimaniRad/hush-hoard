@@ -61,7 +61,7 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
         </div>
       )}
       <button className="btn btn-primary" onClick={create} disabled={creating !== null || !address || wallet.isLowBalance}>
-        {creating === "wallet" ? "Confirm in your wallet…" : creating === "block" ? "Opening the lair…" : "Start a new match"}
+        {creating === "wallet" ? (wallet.isSession ? "Signing…" : "Confirm in your wallet…") : creating === "block" ? "Opening the lair…" : "Start a new match"}
       </button>
       <p className="hint">
         {wallet.isSession

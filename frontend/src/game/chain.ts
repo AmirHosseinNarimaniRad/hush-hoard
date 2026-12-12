@@ -116,25 +116,27 @@ export async function sendTx(
   account: Hex,
   onSent?: (hash: Hex) => void,
 ): Promise<TransactionReceipt> {
-  let request;
+  let hash: Hex;
   for (let attempt = 0; ; attempt++) {
     try {
-      ({ request } = await simulateContract(wagmiConfig, {
+      const { request } = await simulateContract(wagmiConfig, {
         ...base,
         functionName,
         args,
         account,
         // The function name is dynamic, so the generic overloads cannot be resolved statically.
-      } as never));
+      } as never);
+      // The wallet estimates gas again before signing; that can also hit a lagging node.
+      hash = await writeContract(wagmiConfig, request as never);
       break;
     } catch (error) {
       // The public RPC is load-balanced: right after a block, another node may still be one
-      // block behind and report the previous phase. Give it a few seconds to catch up.
-      if (revertName(error) !== "WrongPhase" || attempt >= 4) throw error;
+      // block behind and report the previous phase. Give it a few seconds to catch up. Nothing has
+      // been broadcast at this point, so retrying is safe.
+      if (revertName(error) !== "WrongPhase" || attempt >= 5) throw error;
       await sleep(2500);
     }
   }
-  const hash = await writeContract(wagmiConfig, request as never);
   onSent?.(hash);
   const receipt = await waitForTransactionReceipt(wagmiConfig, { hash, chainId: CHAIN.id });
   if (receipt.status !== "success") throw new Error("The transaction was reverted on-chain.");
@@ -145,12 +147,21 @@ export function eventsOf(receipt: TransactionReceipt) {
   return parseEventLogs({ abi: hushHoardAbi, logs: receipt.logs });
 }
 
+/** Selector of `WrongPhase(uint8,uint8)`. */
+const WRONG_PHASE_SELECTOR = "0x05fb5e1b";
+
 /** Name of the contract's custom error, if this is a revert from HushHoard. */
 export function revertName(error: unknown): string | undefined {
   if (error instanceof BaseError) {
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
-    if (revert instanceof ContractFunctionRevertedError) return revert.data?.errorName ?? revert.reason;
+    if (revert instanceof ContractFunctionRevertedError) {
+      const name = revert.data?.errorName ?? revert.reason;
+      if (name) return name;
+    }
   }
+  // Errors re-thrown by a wallet's own gas estimation can arrive undecoded, as a raw selector.
+  const text = error instanceof Error ? `${error.message} ${(error as { details?: string }).details ?? ""}` : String(error);
+  if (text.includes(WRONG_PHASE_SELECTOR)) return "WrongPhase";
   return undefined;
 }
 

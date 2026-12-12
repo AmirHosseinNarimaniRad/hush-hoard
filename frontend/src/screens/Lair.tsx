@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sprite } from "../assets";
 import { PrivateValue } from "../components/PrivateValue";
+import { useWallet } from "../wallet";
 import { EXPLORER, FAUCET_URL } from "../config";
 import { Action, MAX_ROUNDS, Phase, ZERO_HANDLE } from "../game/chain";
 import { actionLabel } from "../game/confession";
@@ -17,6 +18,7 @@ const MOODS = [
 export function Lair({ game }: { game: Game }) {
   const { state, me, flight, result, queued, notice, canAct } = game;
   const [amount, setAmount] = useState(3);
+  const wallet = useWallet();
   const controlsRef = useRef<HTMLElement>(null);
 
   // Encrypt the selected amount ahead of time, so pressing Grab can send at once.
@@ -80,7 +82,7 @@ export function Lair({ game }: { game: Game }) {
       {flight && <WaitSteps flight={flight} result={result} onRetry={game.retryListen} />}
       {!flight && result && result.round === match.round - 1 && <RoundChip result={result} />}
       {result && result.submit !== "done" && flight?.step === "verified" && (
-        <ProofStatus result={result} queued={queued} onRetry={game.retryRound} onCancelQueued={game.cancelQueued} />
+        <ProofStatus result={result} queued={queued} isSession={wallet.isSession} onRetry={game.retryRound} onCancelQueued={game.cancelQueued} />
       )}
       {notice && (
         <div className="banner banner-error" role="alert">
@@ -231,11 +233,19 @@ function useElapsed(key: string): number {
   return Math.max(0, Math.round((now - start) / 1000));
 }
 
-function ProofStatus(props: { result: RoundResult; queued: Move | null; onRetry: () => void; onCancelQueued: () => void }) {
+function ProofStatus(props: {
+  result: RoundResult;
+  queued: Move | null;
+  isSession: boolean;
+  onRetry: () => void;
+  onCancelQueued: () => void;
+}) {
   const { result } = props;
   const text =
     result.submit === "sending"
-      ? "Recording the proof on-chain: confirm in your wallet."
+      ? props.isSession
+        ? "Recording the proof on-chain…"
+        : "Recording the proof on-chain: confirm in your wallet."
       : result.submit === "confirming"
         ? "Recording the proof on-chain…"
         : result.submit === "failed"
