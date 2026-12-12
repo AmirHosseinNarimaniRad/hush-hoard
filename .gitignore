@@ -23,3 +23,10 @@ tmp
 coverage.json
 pnpm-lock.yaml
 yarn.lock
+
+# Deploy record of the live Sepolia contract (address, args, tx, ABI)
+!deployments/
+deployments/*
+!deployments/sepolia/
+deployments/sepolia/*
+!deployments/sepolia/HushHoard.json

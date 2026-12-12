@@ -26,3 +26,6 @@ yarn.lock
 
 # frontend has its own tooling (oxlint, tsc)
 frontend
+
+# generated deploy record
+deployments

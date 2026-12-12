@@ -9,7 +9,7 @@ import { injected } from "wagmi/connectors";
 import { RPC_URL as rpcUrl } from "./network";
 import { sessionProvider } from "./session";
 
-export { CHAIN, EXPLORER, FAUCET_URL, HUSH_HOARD_ADDRESS, RPC_URL } from "./network";
+export { CHAIN, DEPLOY_BLOCK, EXPLORER, FAUCET_URL, HUSH_HOARD_ADDRESS, RPC_URL } from "./network";
 
 /** Connector ids, so the wallet code can pick one. */
 export const METAMASK_ID = "injected";

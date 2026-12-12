@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useAccount } from "wagmi";
 import { sound } from "../audio/sound";
@@ -6,7 +7,7 @@ import { sprite } from "../assets";
 import { useWallet } from "../wallet";
 import { SEAT_SPRITES } from "../game/seats";
 import { EXPLORER } from "../config";
-import { Action, Phase } from "../game/chain";
+import { Action, Phase, readSettlementTx } from "../game/chain";
 import { buildConfession, type ConfessionSeat } from "../game/confession";
 import type { useMatchGame } from "../game/useMatchGame";
 
@@ -145,15 +146,24 @@ function cell(s: ConfessionSeat, g: number | null, r: number) {
 function FinalizeStatus({ game, settled }: { game: Game; settled: boolean }) {
   const wallet = useWallet();
   const f = game.final;
+  // A match settled from another browser (a friend, or before a reload): find its settlement on-chain.
+  const id = game.state?.id;
+  const lookup = useQuery({
+    queryKey: ["settlement", id?.toString()],
+    queryFn: () => readSettlementTx(id!),
+    enabled: settled && id !== undefined && !f?.txHash,
+    staleTime: Infinity,
+  });
+  const txHash = f?.txHash ?? lookup.data ?? undefined;
   if (settled && (!f || f.submit === "done" || f.submit === "idle"))
     return (
       <p className="round-chip">
         <img src={sprite("icon-check")} alt="" />
         Settled on-chain with the KMS proof.
-        {f?.txHash && (
+        {txHash && (
           <>
             {" "}
-            <a href={`${EXPLORER}/tx/${f.txHash}`} target="_blank" rel="noreferrer">
+            <a href={`${EXPLORER}/tx/${txHash}`} target="_blank" rel="noreferrer">
               View transaction
             </a>
           </>

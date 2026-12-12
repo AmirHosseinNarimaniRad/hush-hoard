@@ -1,17 +1,37 @@
 # Hush Hoard
 
+[![Main](https://github.com/AmirHosseinNarimaniRad/hush-hoard/actions/workflows/main.yml/badge.svg)](https://github.com/AmirHosseinNarimaniRad/hush-hoard/actions/workflows/main.yml)
+
 **A push-your-luck heist on the Zama Protocol: you don't know when the dragon wakes, and you don't even know how much
 noise your friends are making.**
+
+**This game wouldn't be possible on a fully transparent blockchain.** On a public chain anyone could read the dragon's
+wake threshold and every player's grab from contract storage, so the dragon could never surprise anyone and nobody could
+bluff. Hush Hoard keeps the threshold, every grab and every bag encrypted with the Zama Protocol (FHEVM), and the
+contract still adds them up and checks them each round without decrypting anything.
 
 - **Play:** https://amirhosseinnarimanirad.github.io/hush-hoard/ (Sepolia testnet, free test ETH)
 - **Contract:**
   [`0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816`](https://sepolia.etherscan.io/address/0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816)
-  on Sepolia ([source](contracts/HushHoard.sol))
+  on Sepolia ([source](contracts/HushHoard.sol),
+  [verified on Blockscout](https://eth-sepolia.blockscout.com/address/0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816?tab=contract))
+- **Demo video:** _(link added at submission)_
 - **Built with:** FHEVM Solidity library 0.11, Zama relayer and KMS on Sepolia, `@zama-fhe/sdk` 3.9, React, wagmi, viem
 
 > **Unaudited, testnet only.** This is a hackathon entry. Do not use real funds or reuse this code in production.
 
 ![Screens](design/02-screens.png)
+
+## For judges
+
+| Criterion              | Where to look                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Gameplay and UX        | [The game](#the-game); Quick play needs no wallet popups ([Wallet prompts](#wallet-prompts))                   |
+| Confidentiality design | [What is public and what is secret](#what-is-public-and-what-is-secret), including why it breaks if public     |
+| Fairness               | [How fairness is verified](#how-fairness-is-verified): on-chain encrypted randomness, KMS proofs, verify steps |
+| Functionality          | Live on Sepolia (link above): full matches, solo and 2 to 4 players, settled on-chain with KMS proofs          |
+| Demo quality           | 3-minute video (link above); script in [SUBMISSION.md](SUBMISSION.md)                                          |
+| Code quality           | [Code quality](#code-quality): 29 tests, lint, formatting and coverage in CI on every push                     |
 
 ## The game
 
@@ -50,6 +70,17 @@ and when the total noise reaches it, everyone still inside loses their whole bag
 | Which action each player chose     | Public (grab / peek / flee) | Public              | Everyone                        |
 | Whether the dragon woke this round | Public, one bit, KMS-signed | Public              | Everyone                        |
 
+**How the game breaks if this state were public:**
+
+- **Public threshold:** everyone reads `T` from storage and grabs until one coin short of it. The dragon never wakes,
+  and the push-your-luck game turns into arithmetic.
+- **Public grabs:** the last player to act each round knows the exact noise and can grab right up to the limit, and
+  bluffing your friends becomes impossible.
+- **Public bags or peeks:** a peek would tell every player the dragon's mood, and everyone could see who is winning and
+  copy them.
+- **Public ghost moves:** in solo mode you could add up the exact noise after every round and always know how close the
+  dragon is.
+
 **Why this needs FHE.** The contract compares a secret running total against a secret threshold every round, without
 anyone ever holding either value. Commit-reveal cannot do this: nobody can compute on committed values between rounds,
 and someone would have to know the threshold. Encrypted grabs also make the multiplayer game social: you cannot see how
@@ -72,6 +103,20 @@ greedy your friends are being, only that they grabbed.
 5. **Anyone can replay it.** With the revealed values, the running noise per round must cross the threshold exactly in
    the round the dragon publicly woke, and never before. The Confession screen shows this table, and the tests assert it
    for full solo matches, including 8 quiet rounds with the largest reveal (25 values).
+
+**Verify a match yourself (no code needed):**
+
+1. Open the match's **Confession** screen (`#/solo/<id>` or `#/m/<id>`; anyone can open a finished match). The Noise row
+   adds up every grab per round; check that it reaches the Threshold exactly in the round the dragon woke, or never.
+2. Next to "Settled on-chain with the KMS proof", click **View transaction**. It opens the `finalizeMatch` transaction
+   on Etherscan: its input carries the revealed values and the KMS proof, and its `MatchFinished` event records the
+   threshold, the top bag and the winners that the contract computed.
+3. During play, each round's **proof** link opens that round's `finalizeRound` transaction, whose `RoundResolved` event
+   is the KMS-signed "did it wake" bit.
+4. The contract's source is verified on
+   [Blockscout](https://eth-sepolia.blockscout.com/address/0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816?tab=logs), which
+   decodes every event (`MatchFinished`, `RoundResolved`, ...) with its match id. Paste either transaction hash there to
+   see the decoded values.
 
 Trust assumptions: the Zama coprocessors and threshold KMS on Sepolia (decryption needs a threshold of KMS signers), and
 the FHEVM on-chain random generator for the threshold and ghosts (not a VRF).
@@ -147,6 +192,17 @@ npx hardhat test --network sepolia test/HushHoardSepolia.ts   # end-to-end on Se
 
 Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.example`).
 
+## Code quality
+
+- **Tests:** 29 Hardhat tests on the FHEVM mock (`test/HushHoard.ts`): rules, input clamping, ACL, forged, reordered and
+  replayed decryption proofs, timeouts, and full solo matches checked against every public result. Two more tests
+  (`test/HushHoardSepolia.ts`) run end to end on Sepolia and skip themselves on the mock.
+- **CI:** on every push to `main`, [`.github/workflows/main.yml`](.github/workflows/main.yml) runs Prettier, Solhint,
+  ESLint, compile, a TypeScript check, the tests and coverage on Ubuntu, and compile, type check, tests and coverage on
+  Windows. [`.github/workflows/pages.yml`](.github/workflows/pages.yml) lints, type-checks and builds the frontend
+  before each deploy.
+- **Decisions:** [`DECISIONS.md`](DECISIONS.md) records each engineering decision and measurement.
+
 ## Repository layout
 
 | Path                       | What                                                                         |
@@ -157,6 +213,7 @@ Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.
 | `scripts/simulate-solo.ts` | Strategy simulation used to balance the ghosts                               |
 | `frontend/`                | The web app                                                                  |
 | `design/`                  | Character sheets, screen mockups and UI kit                                  |
+| `deployments/sepolia/`     | Deploy record of the live contract (address, constructor args, tx, ABI)      |
 | `DECISIONS.md`             | Engineering decisions and measurements                                       |
 
 ## Measured
@@ -172,8 +229,9 @@ Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.
 
 ## Wallet prompts
 
-Counted on the deployed build (`index-3gOx_922.js`, served locally so a MetaMask stand-in could count every request that
-opens a MetaMask window), one solo match each, December 2026:
+Counted with a MetaMask stand-in that records every request that opens a MetaMask window, one solo match each,
+December 2026. The Quick play row was re-measured after a fix (DECISIONS.md, 27) with a stand-in that also emits
+MetaMask's events, and confirmed with a real MetaMask extension:
 
 | Mode                         | Measured match                               | MetaMask prompts                                           | Full 8-round match |
 | ---------------------------- | -------------------------------------------- | ---------------------------------------------------------- | ------------------ |

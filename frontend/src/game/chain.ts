@@ -1,7 +1,13 @@
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import { BaseError, ContractFunctionRevertedError, parseEventLogs, type Hex, type TransactionReceipt } from "viem";
-import { readContract, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
-import { CHAIN, HUSH_HOARD_ADDRESS, wagmiConfig } from "../config";
+import {
+  getPublicClient,
+  readContract,
+  simulateContract,
+  waitForTransactionReceipt,
+  writeContract,
+} from "wagmi/actions";
+import { CHAIN, DEPLOY_BLOCK, HUSH_HOARD_ADDRESS, wagmiConfig } from "../config";
 import { sessionAccount, sessionWalletClient } from "../session";
 import { hushHoardAbi } from "../contract/abi";
 
@@ -98,6 +104,18 @@ export async function readMatchState(id: bigint): Promise<MatchState> {
 export async function readMatchesOf(player: Hex): Promise<bigint[]> {
   const ids = await readContract(wagmiConfig, { ...base, functionName: "matchesOf", args: [player] });
   return [...ids];
+}
+
+/** The transaction that settled a match (its MatchFinished event), for the "View transaction" link. */
+export async function readSettlementTx(id: bigint): Promise<Hex | null> {
+  const logs = await getPublicClient(wagmiConfig, { chainId: CHAIN.id }).getContractEvents({
+    address: HUSH_HOARD_ADDRESS,
+    abi: hushHoardAbi,
+    eventName: "MatchFinished",
+    args: { id },
+    fromBlock: DEPLOY_BLOCK,
+  });
+  return logs[0]?.transactionHash ?? null;
 }
 
 export async function readRevealHandles(id: bigint): Promise<Hex[]> {

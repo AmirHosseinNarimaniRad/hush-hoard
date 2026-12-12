@@ -106,3 +106,8 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     wagmi switched the game to MetaMask: every move after funding popped up. MetaMask mode only ever used the plain
     `injected()` connector, so nothing is lost. Funding also re-selects the session wallet if anything switched it. The
     earlier prompt counts missed this because the MetaMask stand-in sent no events; the stand-in now does.
+28. **Final audit fixes (AUDIT.md).** README states up front why the game needs encryption and how it breaks if public,
+    lists player verification steps, a judges' map and CI; the Confession screen finds the settlement transaction
+    on-chain (`MatchFinished` event) when this browser did not send it, so every finished match links to its proof; the
+    contract source is verified on Blockscout; the deploy record is committed; template leftovers (package name,
+    `accounts` task) are gone; the video script fits 3 minutes.
