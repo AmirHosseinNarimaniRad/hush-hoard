@@ -71,3 +71,16 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
 19. **The coi service worker also registers on localhost now**, and it blocks page `fetch`es to the local wallet bridge
     used for testing. Local tests with the bridge use `?nocoi`. Real MetaMask is unaffected (it talks to its extension,
     not over `fetch`).
+20. **Sound is synthesized, not sampled.** Web Audio API only (`frontend/src/audio/sound.ts`): no downloads and no
+    licences to track, so no Kenney packs were needed. The audio context starts on the first click or key press; master
+    volume is 0.32; the mute state is stored in `localStorage` (`hush-hoard.muted.v1`), and muting also stops the loops.
+    Loops are reference-counted, so only the Lair runs the ambience and snore.
+21. **What drives each effect** (all public, or your own action): clinks and flying coins = your own grab amount (one
+    per coin, as asked; note that people who can hear your speakers can count them); page flip / footsteps = your move;
+    heartbeat, half-open eye and dimming = the round is publicly pending ("the dragon listens"), with heartbeat tempo
+    from the round number; Zzz and snore stop, roar, shake and red flash = the public wake result; sigh = a public quiet
+    result; jingle + confetti or sting = the end-of-match reveal. The peek card animates by your private mood, visually
+    only: no mood sound, since a sound could be overheard. The eye now half-opens only while listening, not while your
+    move is being sealed.
+22. **Reduced motion:** flying coins, confetti and the shake are skipped; Zzz are static; the wake flash is a static red
+    tint for 1.4 s; dimming has no transition.

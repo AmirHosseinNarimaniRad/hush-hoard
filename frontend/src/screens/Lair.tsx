@@ -6,6 +6,9 @@ import { EXPLORER, FAUCET_URL } from "../config";
 import { Action, MAX_ROUNDS, Phase, ZERO_HANDLE } from "../game/chain";
 import { actionLabel } from "../game/confession";
 import { SEAT_SPRITES, short } from "../game/seats";
+import { sound } from "../audio/sound";
+import { useLoop } from "../audio/useSound";
+import { flyCoins, wakeShake } from "../fx/juice";
 import type { Flight, Move, RoundResult, useMatchGame } from "../game/useMatchGame";
 
 type Game = ReturnType<typeof useMatchGame>;
@@ -26,6 +29,20 @@ export function Lair({ game }: { game: Game }) {
   const [amount, setAmount] = useState(3);
   const wallet = useWallet();
   const controlsRef = useRef<HTMLElement>(null);
+  const hoardRef = useRef<HTMLElement>(null);
+  const bagRef = useRef<HTMLImageElement>(null);
+  const lairRef = useRef<HTMLElement>(null);
+  const fx = useLairFx(game, lairRef);
+
+  /** Your own move: its sound and coins are yours to know, so they may react to it. */
+  function play(move: Move) {
+    if (move.kind === "grab") {
+      sound.coins(move.amount);
+      flyCoins(hoardRef.current, bagRef.current, move.amount);
+    } else if (move.kind === "peek") sound.pageFlip();
+    else sound.footsteps();
+    game.act(move);
+  }
 
   // Encrypt the selected amount ahead of time, so pressing Grab can send at once.
   const { prepareGrab, canAct: open } = game;
@@ -52,14 +69,15 @@ export function Lair({ game }: { game: Game }) {
   // Public information only: the round's public wake result and whether a round is being resolved.
   const wokeKnown = match.woke || (result?.round === match.round && result.woke);
   const resolving = flight !== null && flight.step !== "verified";
-  const dragon = wokeKnown ? "dragon-awake" : resolving ? "dragon-peek" : "dragon-asleep";
+  // While the dragon listens its eye half opens. "Listening" starts only once the round is publicly pending.
+  const dragon = wokeKnown ? "dragon-awake" : fx.listening ? "dragon-peek" : "dragon-asleep";
 
   // A quiet, verified round means the next one has effectively begun, even before finalizeRound lands.
   const quietAhead = match.phase === Phase.AwaitingRound && result?.round === match.round && !result.woke;
   const roundLabel = Math.min(match.round + (quietAhead ? 1 : 0), MAX_ROUNDS);
 
   return (
-    <main className="lair">
+    <main className={`lair ${fx.listening ? "lair-listening" : ""}`} ref={lairRef}>
       <div className="round-sign">
         <span>
           Round {roundLabel} <small>of {MAX_ROUNDS}</small>
@@ -72,7 +90,14 @@ export function Lair({ game }: { game: Game }) {
           <img src={sprite(me.fled ? `${mySprite}-run` : mySprite)} alt="" />
           <figcaption>{me.fled ? "You (escaped)" : "You"}</figcaption>
         </figure>
-        <figure className={`dragon ${resolving ? "dragon-listening" : ""}`}>
+        <figure className={`dragon ${resolving ? "dragon-listening" : ""}`} ref={hoardRef}>
+          {!wokeKnown && !fx.listening && (
+            <div className="zzz" aria-hidden>
+              <span>z</span>
+              <span>z</span>
+              <span>Z</span>
+            </div>
+          )}
           <img src={sprite(dragon)} alt={wokeKnown ? "The dragon is awake" : "The dragon is asleep"} />
         </figure>
         {game.multi && (
@@ -128,7 +153,7 @@ export function Lair({ game }: { game: Game }) {
 
       <section className="controls" ref={controlsRef}>
         <div className="bag-panel">
-          <img src={sprite("sack-full")} alt="" />
+          <img src={sprite("sack-full")} alt="" ref={bagRef} />
           <div>
             <h3>Your bag</h3>
             <PrivateValue handle={me.bag} lockedLabel="Show my bag">
@@ -163,7 +188,7 @@ export function Lair({ game }: { game: Game }) {
                 kind="grab"
                 label={`Grab ${amount}`}
                 icon="icon-grab"
-                onClick={() => game.act({ kind: "grab", amount })}
+                onClick={() => play({ kind: "grab", amount })}
                 queued={queued}
               />
               <ActionButton
@@ -171,14 +196,14 @@ export function Lair({ game }: { game: Game }) {
                 label={me.peekUsed ? "Peek used" : "Peek"}
                 icon="icon-peek"
                 disabled={me.peekUsed}
-                onClick={() => game.act({ kind: "peek" })}
+                onClick={() => play({ kind: "peek" })}
                 queued={queued}
               />
               <ActionButton
                 kind="flee"
                 label="Flee"
                 icon="icon-flee"
-                onClick={() => game.act({ kind: "flee" })}
+                onClick={() => play({ kind: "flee" })}
                 queued={queued}
               />
             </div>
@@ -238,6 +263,39 @@ function TurnClock({ game }: { game: Game }) {
       )}
     </div>
   );
+}
+
+/**
+ * Sound and motion for the lair. Every input here is public: the round number, whether a round is publicly
+ * pending, and the round's public wake result. Never the threshold, a grab amount of someone else, or a mood.
+ */
+function useLairFx(game: Game, lairRef: React.RefObject<HTMLElement | null>) {
+  const { state, flight, result } = game;
+  const round = state?.match.round ?? 1;
+  const wokeKnown = !!state && (state.match.woke || (result?.round === round && result.woke));
+  const listening = flight?.step === "listening";
+
+  useLoop("ambient", true);
+  useLoop("snore", !wokeKnown);
+  useLoop("heartbeat", listening);
+  // Later rounds feel tenser: the heartbeat speeds up with the (public) round number.
+  useEffect(() => {
+    sound.heartRate = 54 + round * 6;
+  }, [round]);
+
+  const heard = useRef(new Set<number>());
+  const verdictRound = result ? result.round : null;
+  const verdictWoke = result?.woke ?? false;
+  useEffect(() => {
+    if (verdictRound === null || heard.current.has(verdictRound)) return;
+    heard.current.add(verdictRound);
+    if (verdictWoke) {
+      sound.roar();
+      wakeShake(lairRef.current);
+    } else sound.sigh();
+  }, [verdictRound, verdictWoke, lairRef]);
+
+  return { listening };
 }
 
 function idleText(game: Game): string {

@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { useAccount } from "wagmi";
+import { sound } from "../audio/sound";
+import { confetti } from "../fx/juice";
 import { sprite } from "../assets";
 import { useWallet } from "../wallet";
 import { SEAT_SPRITES } from "../game/seats";
@@ -47,8 +50,11 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
             ? "You escaped, but a ghost hoarded more."
             : "You escaped, but someone hoarded more.";
 
+  const outcome = !you ? "none" : you.winner ? "win" : !you.escaped ? "caught" : "none";
+
   return (
     <main className="confession">
+      <EndingFx id={state.id} outcome={outcome} />
       <header className="confession-head">
         <img src={sprite(c.woke ? "dragon-awake" : "dragon-asleep")} alt="" />
         <div>
@@ -175,4 +181,20 @@ function FinalizeStatus({ game, settled }: { game: Game; settled: boolean }) {
       )}
     </div>
   );
+}
+
+const celebrated = new Set<string>();
+
+/** The match is over and the reveal is public: cheer a win, mourn a catch. Once per match per page load. */
+function EndingFx({ id, outcome }: { id: bigint; outcome: "win" | "caught" | "none" }) {
+  useEffect(() => {
+    const key = id.toString();
+    if (outcome === "none" || celebrated.has(key)) return;
+    celebrated.add(key);
+    if (outcome === "win") {
+      sound.jingle();
+      confetti();
+    } else sound.sting();
+  }, [id, outcome]);
+  return null;
 }

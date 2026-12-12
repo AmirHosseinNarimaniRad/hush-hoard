@@ -4,6 +4,7 @@ import { sprite } from "./assets";
 import { preloadFheKeys } from "./game/preparedGrabs";
 import { ContractStatus } from "./components/ContractStatus";
 import { WalletBanners } from "./components/WalletBanners";
+import { SoundToggle } from "./components/SoundToggle";
 import { WalletButton } from "./components/WalletButton";
 import { Landing } from "./screens/Landing";
 import { FriendsHome, MatchRoom } from "./screens/Friends";
@@ -65,7 +66,10 @@ export default function App() {
           <img src={sprite("sack-full")} alt="" width="32" height="36" />
           <span>Hush Hoard</span>
         </button>
-        <WalletButton />
+        <div className="topbar-right">
+          <SoundToggle />
+          <WalletButton />
+        </div>
       </header>
       <WalletBanners />
 

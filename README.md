@@ -183,6 +183,18 @@ Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.
 - The service worker that enables threaded encryption reloads the page once on first visit; add `?nocoi` to the URL to
   turn it off.
 
+## Sound and art credits
+
+- **Sound:** every effect (cave ambience, snoring, coin clinks, footsteps, page flip, heartbeat, sigh, rumble and roar,
+  win jingle, caught sting) is synthesized in code with the Web Audio API in
+  [`frontend/src/audio/sound.ts`](frontend/src/audio/sound.ts). No recorded samples or third-party sound packs are used.
+  Audio starts only after your first click, plays quietly, and the mute button in the top bar is remembered.
+- **Sound and motion never leak secrets.** Every effect during a round is driven only by public information (the round
+  number, whether a round is pending, the public wake result) or your own action. Only the peek card reacts to your
+  private mood, visually and on your screen only. Animations respect `prefers-reduced-motion`.
+- **Art:** the sprites in `design/` were made for this project.
+- **`coi-serviceworker`** v0.1.7 by Guido Zuidhof (MIT), vendored in `frontend/public/`.
+
 ## License
 
 BSD-3-Clause-Clear, inherited from the Zama FHEVM Hardhat template. See [LICENSE](LICENSE).
