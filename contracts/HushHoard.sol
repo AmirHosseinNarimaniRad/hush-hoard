@@ -119,13 +119,13 @@ contract HushHoard is ZamaEthereumConfig {
     // ---------------------------------------------------------------------------------------
 
     /// @notice Seconds each round's acting window lasts before `forceResolve` is allowed.
-    uint64 public immutable turnTimeout;
+    uint64 public immutable TURN_TIMEOUT;
 
     uint256 public matchCount;
-    mapping(uint256 => Match) internal _matches;
+    mapping(uint256 id => Match game) internal _matches;
     /// @dev seat index + 1, 0 = not seated.
-    mapping(uint256 => mapping(address => uint8)) internal _seatOf;
-    mapping(address => uint256[]) internal _matchesOf;
+    mapping(uint256 id => mapping(address player => uint8 seatPlusOne)) internal _seatOf;
+    mapping(address player => uint256[] ids) internal _matchesOf;
 
     // ---------------------------------------------------------------------------------------
     // Events
@@ -158,7 +158,7 @@ contract HushHoard is ZamaEthereumConfig {
     error BadClearValues();
 
     constructor(uint64 turnTimeout_) {
-        turnTimeout = turnTimeout_;
+        TURN_TIMEOUT = turnTimeout_;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -394,7 +394,7 @@ contract HushHoard is ZamaEthereumConfig {
         m.round = 1;
         m.toAct = m.humansInside;
         m.phase = Phase.Acting;
-        m.deadline = uint64(block.timestamp) + turnTimeout;
+        m.deadline = uint64(block.timestamp) + TURN_TIMEOUT;
         emit MatchStarted(id, seatCount, m.deadline);
     }
 
@@ -492,7 +492,7 @@ contract HushHoard is ZamaEthereumConfig {
         m.round++;
         m.toAct = m.humansInside;
         m.phase = Phase.Acting;
-        m.deadline = uint64(block.timestamp) + turnTimeout;
+        m.deadline = uint64(block.timestamp) + TURN_TIMEOUT;
         emit RoundStarted(id, m.round, m.deadline);
     }
 
