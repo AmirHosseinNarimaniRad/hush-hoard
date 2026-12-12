@@ -106,8 +106,9 @@ greedy your friends are being, only that they grabbed.
 
 **Verify a match yourself (no code needed):**
 
-1. Open the match's **Confession** screen (`#/solo/<id>` or `#/m/<id>`; anyone can open a finished match). The Noise row
-   adds up every grab per round; check that it reaches the Threshold exactly in the round the dragon woke, or never.
+1. Open the match's **Confession** screen at `https://amirhosseinnarimanirad.github.io/hush-hoard/#/m/<id>`. Anyone can
+   open a finished match there, solo or multiplayer (connect with Quick play; no funds needed). The Noise row adds up
+   every grab per round; check that it reaches the Threshold exactly in the round the dragon woke, or never.
 2. Next to "Settled on-chain with the KMS proof", click **View transaction**. It opens the `finalizeMatch` transaction
    on Etherscan: its input carries the revealed values and the KMS proof, and its `MatchFinished` event records the
    threshold, the top bag and the winners that the contract computed.
