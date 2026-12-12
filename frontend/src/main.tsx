@@ -6,6 +6,7 @@ import { WagmiProvider } from "wagmi";
 import App from "./App.tsx";
 import { queryClient, wagmiConfig, zamaConfig } from "./config.ts";
 import { WalletProvider } from "./wallet.ts";
+import { DevHooks } from "./devHooks.tsx";
 import "@fontsource/lilita-one/latin-400.css";
 import "./index.css";
 
@@ -15,6 +16,7 @@ createRoot(document.getElementById("root")!).render(
       <QueryClientProvider client={queryClient}>
         <ZamaProvider config={zamaConfig}>
           <WalletProvider>
+            {import.meta.env.DEV && <DevHooks />}
             <App />
           </WalletProvider>
         </ZamaProvider>

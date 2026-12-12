@@ -3,8 +3,8 @@ import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { useAccount } from "wagmi";
-import { HUSH_HOARD_ADDRESS } from "../config";
 import { walletErrorMessage } from "../wallet";
+import { usePreparedGrabs } from "./preparedGrabs";
 import {
   MAX_ROUNDS,
   Phase,
@@ -83,6 +83,7 @@ export function useSoloGame(id: bigint) {
   const finalRef = useRef<FinalReveal | null>(null);
   const queuedRef = useRef<Move | null>(null);
   const busy = useRef(new Set<string>());
+  const grabs = usePreparedGrabs(address);
   /** Set when this tab drove the match into the reveal, so the result is recorded without a click. */
   const autoReveal = useRef(false);
 
@@ -222,11 +223,7 @@ export function useSoloGame(id: bigint) {
         let receipt;
         const onSent = () => setFlight((f) => (f ? { ...f, detail: "Waiting for the block…" } : f));
         if (move.kind === "grab") {
-          const enc = await sdk.encrypt({
-            values: [{ type: "euint8", value: BigInt(move.amount) }],
-            contractAddress: HUSH_HOARD_ADDRESS,
-            userAddress: address,
-          });
+          const { enc } = await grabs.take(move.amount, address);
           setFlight((f) => (f ? { ...f, detail: "Confirm in your wallet" } : f));
           receipt = await sendTx("grab", [id, enc.encryptedValues[0], enc.inputProof], address, onSent);
         } else {
@@ -245,7 +242,7 @@ export function useSoloGame(id: bigint) {
         refresh().catch(() => {});
       }
     },
-    [address, id, listen, refresh, sdk],
+    [address, grabs, id, listen, refresh],
   );
   runMoveRef.current = runMove;
 
@@ -317,6 +314,7 @@ export function useSoloGame(id: bigint) {
     canAct,
     act,
     cancelQueued: () => putQueued(null),
+    prepareGrab: grabs.prepare,
     retryRound: submitRound,
     retryListen: () => {
       if (!state) return;

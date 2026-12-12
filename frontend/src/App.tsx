@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { sprite } from "./assets";
+import { preloadFheKeys } from "./game/preparedGrabs";
 import { ContractStatus } from "./components/ContractStatus";
 import { WalletBanners } from "./components/WalletBanners";
 import { WalletButton } from "./components/WalletButton";
@@ -25,6 +27,8 @@ function toHash(s: Screen): string {
 export default function App() {
   const [screen, setScreen] = useState<Screen>(() => parseHash(window.location.hash));
   const wallet = useWallet();
+  const sdk = useZamaSDK();
+  useEffect(() => preloadFheKeys(sdk), [sdk]);
 
   useEffect(() => {
     const onHash = () => setScreen(parseHash(window.location.hash));

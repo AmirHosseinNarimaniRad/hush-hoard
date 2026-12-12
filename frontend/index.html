@@ -2,6 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- GitHub Pages cannot send COOP/COEP headers; this service worker adds them so the FHE
+         encryption can use several threads (about 45% faster per move). It reloads once on the
+         first visit. -->
+    <script>
+      // Add ?nocoi to the URL to turn the worker off (and remove it) if it ever causes trouble.
+      var noCoi = location.search.indexOf("nocoi") !== -1;
+      window.coi = { quiet: true, shouldRegister: function () { return !noCoi; }, shouldDeregister: function () { return noCoi; } };
+    </script>
+    <script src="coi-serviceworker.js"></script>
     <link rel="icon" type="image/webp" href="/favicon.webp" />
     <meta name="description" content="A confidential push-your-luck game on the Zama Protocol. Nobody knows when the dragon wakes." />
     <meta name="theme-color" content="#1b1310" />

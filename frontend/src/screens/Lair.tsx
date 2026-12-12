@@ -19,6 +19,12 @@ export function Lair({ game }: { game: Game }) {
   const [amount, setAmount] = useState(3);
   const controlsRef = useRef<HTMLElement>(null);
 
+  // Encrypt the selected amount ahead of time, so pressing Grab can send at once.
+  const { prepareGrab, canAct: open } = game;
+  useEffect(() => {
+    if (open) prepareGrab(amount);
+  }, [open, amount, prepareGrab]);
+
   // On a phone the waiting panel pushes the buttons below the fold: bring them back once the
   // round is verified and the next move is open.
   const verifiedRound = flight?.step === "verified" ? flight.round : null;
