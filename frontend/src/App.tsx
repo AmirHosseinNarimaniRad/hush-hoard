@@ -5,7 +5,7 @@ import { WalletBanners } from "./components/WalletBanners";
 import { WalletButton } from "./components/WalletButton";
 import { Landing } from "./screens/Landing";
 import { SoloHome, SoloMatch } from "./screens/Solo";
-import { useWallet } from "./wallet";
+import { useWallet, type WalletKind } from "./wallet";
 
 type Screen = { name: "landing" } | { name: "solo" } | { name: "match"; id: bigint } | { name: "friends" };
 
@@ -37,8 +37,8 @@ export default function App() {
     setScreen(next);
   }
 
-  async function go(next: Screen) {
-    if (await wallet.ensureReady()) navigate(next);
+  async function go(next: Screen, kind?: WalletKind) {
+    if (await wallet.ensureReady(kind)) navigate(next);
   }
 
   const needsWallet = screen.name === "solo" || screen.name === "match";
@@ -58,7 +58,8 @@ export default function App() {
       {screen.name === "landing" && (
         <Landing
           busy={wallet.isConnecting || wallet.isSwitching}
-          onPlaySolo={() => go({ name: "solo" })}
+          onQuickPlay={() => go({ name: "solo" }, "session")}
+          onPlaySolo={() => go({ name: "solo" }, "metamask")}
           onPlayFriends={() => go({ name: "friends" })}
         />
       )}
@@ -66,9 +67,20 @@ export default function App() {
         <main className="placeholder">
           <h2>Connect to keep playing</h2>
           <p>Your match lives on Sepolia. Connect the wallet you played with to pick it up.</p>
-          <button className="btn btn-primary" onClick={() => wallet.ensureReady()} disabled={wallet.isConnecting || wallet.isSwitching}>
-            {wallet.isConnected ? "Switch to Sepolia" : "Connect wallet"}
-          </button>
+          {wallet.isConnected ? (
+            <button className="btn btn-primary" onClick={() => wallet.ensureReady()} disabled={wallet.isSwitching}>
+              Switch to Sepolia
+            </button>
+          ) : (
+            <div className="cta">
+              <button className="btn btn-primary" onClick={() => wallet.ensureReady("session")} disabled={wallet.isConnecting}>
+                Quick play wallet
+              </button>
+              <button className="btn btn-secondary" onClick={() => wallet.ensureReady("metamask")} disabled={wallet.isConnecting}>
+                MetaMask
+              </button>
+            </div>
+          )}
         </main>
       )}
       {screen.name === "solo" && ready && <SoloHome onOpen={(id) => navigate({ name: "match", id })} />}

@@ -1239,3 +1239,34 @@ img {
     grid-template-columns: 4.5rem 1fr 1fr;
   }
 }
+
+/* ---------- Quick play ---------- */
+
+.wallet-kind {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.session-funding {
+  align-items: center;
+}
+.session-funding p {
+  margin: 4px 0 0;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.session-funding-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  word-break: break-all;
+}
+.cta-note strong {
+  color: var(--gold-light);
+}

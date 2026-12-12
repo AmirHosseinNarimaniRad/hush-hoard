@@ -1,5 +1,6 @@
 import { sprite } from "../assets";
 type Props = {
+  onQuickPlay: () => void;
   onPlaySolo: () => void;
   onPlayFriends: () => void;
   busy: boolean;
@@ -23,7 +24,7 @@ const STEPS = [
   },
 ] as const;
 
-export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
+export function Landing({ onQuickPlay, onPlaySolo, onPlayFriends, busy }: Props) {
   return (
     <main className="landing">
       <section className="hero">
@@ -50,14 +51,20 @@ export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
         </div>
 
         <div className="cta">
-          <button className="btn btn-primary" onClick={onPlaySolo} disabled={busy}>
-            Play solo
+          <button className="btn btn-primary" onClick={onQuickPlay} disabled={busy}>
+            Quick play
           </button>
-          <button className="btn btn-secondary" onClick={onPlayFriends} disabled={busy}>
+          <button className="btn btn-secondary" onClick={onPlaySolo} disabled={busy}>
+            Play solo with MetaMask
+          </button>
+          <button className="btn" onClick={onPlayFriends} disabled={busy}>
             Play with friends
           </button>
         </div>
-        <p className="cta-note">Free to play on the Sepolia test network. Solo mode pits you against two ghost thieves.</p>
+        <p className="cta-note">
+          Free on the Sepolia test network. <strong>Quick play</strong> uses a throwaway wallet kept in this browser: fund it once
+          from MetaMask, then play with no popups. Test ETH only.
+        </p>
       </section>
 
       <section className="rules" aria-labelledby="rules-title">

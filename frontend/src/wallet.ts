@@ -1,8 +1,12 @@
-import { createElement, type ReactNode } from "react";
-import { formatEther, UserRejectedRequestError } from "viem";
-import { useAccount, useBalance, useConnect, useSwitchChain } from "wagmi";
+import { useZamaSDK } from "@zama-fhe/react-sdk";
+import { createElement, useState, type ReactNode } from "react";
+import { formatEther, UserRejectedRequestError, type Hex } from "viem";
+import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { CHAIN, METAMASK_ID, SESSION_ID } from "./config";
+import { SESSION_MIN_WEI, fundFromMetaMask, returnLeftover, sessionFunder } from "./session";
 import { WalletContext, useWalletContext } from "./walletContext";
-import { CHAIN } from "./config";
+
+export type WalletKind = "metamask" | "session";
 
 /** Below this balance a player probably cannot afford a few moves. */
 const LOW_BALANCE_WEI = 1_000_000_000_000_000n; // 0.001 ETH
@@ -33,23 +37,37 @@ function useWalletState() {
   const account = useAccount();
   const { connectAsync, connectors, isPending: isConnecting, error: connectError, reset: resetConnect } = useConnect();
   const { switchChainAsync, isPending: isSwitching, error: switchError, reset: resetSwitch } = useSwitchChain();
+  const { disconnectAsync } = useDisconnect();
+  const sdk = useZamaSDK();
   const balance = useBalance({
     address: account.address,
     chainId: CHAIN.id,
-    query: { enabled: Boolean(account.address), refetchInterval: 30_000 },
+    query: { enabled: Boolean(account.address), refetchInterval: 15_000 },
   });
+  const [funding, setFunding] = useState<"idle" | "wallet" | "block">("idle");
+  const [returning, setReturning] = useState(false);
+  const [sessionError, setSessionError] = useState<unknown>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const isConnected = account.status === "connected";
-  const isWrongNetwork = isConnected && account.chainId !== CHAIN.id;
-  const isLowBalance = isConnected && !isWrongNetwork && balance.data !== undefined && balance.data.value < LOW_BALANCE_WEI;
+  const isSession = isConnected && account.connector?.id === SESSION_ID;
+  const isWrongNetwork = isConnected && !isSession && account.chainId !== CHAIN.id;
+  const threshold = isSession ? SESSION_MIN_WEI : LOW_BALANCE_WEI;
+  const isLowBalance = isConnected && !isWrongNetwork && balance.data !== undefined && balance.data.value < threshold;
+
+  function connectorFor(kind: WalletKind) {
+    const id = kind === "session" ? SESSION_ID : METAMASK_ID;
+    const connector = connectors.find((c) => c.id === id);
+    if (!connector) throw new Error("No wallet connector configured");
+    return connector;
+  }
 
   /** Connects, then asks to switch to Sepolia. Rejecting the switch still leaves the wallet connected. */
-  async function connect() {
+  async function connect(kind: WalletKind = "metamask") {
     resetConnect();
     resetSwitch();
-    const connector = connectors[0];
-    if (!connector) throw new Error("No wallet connector configured");
-    const result = await connectAsync({ connector });
+    setSessionError(null);
+    const result = await connectAsync({ connector: connectorFor(kind) });
     if (result.chainId !== CHAIN.id) await switchChainAsync({ chainId: CHAIN.id });
   }
 
@@ -58,10 +76,17 @@ function useWalletState() {
     await switchChainAsync({ chainId: CHAIN.id });
   }
 
-  /** Connects and switches network as needed. Returns true when ready to send transactions. */
-  async function ensureReady(): Promise<boolean> {
+  /**
+   * Connects the requested kind of wallet (or keeps the current one when no kind is given) and
+   * switches network as needed. Returns true when ready to send transactions.
+   */
+  async function ensureReady(kind?: WalletKind): Promise<boolean> {
     try {
-      if (!isConnected) await connect();
+      const current: WalletKind | undefined = isConnected ? (isSession ? "session" : "metamask") : undefined;
+      if (isConnected && kind && kind !== current) {
+        await disconnectAsync();
+        await connect(kind);
+      } else if (!isConnected) await connect(kind ?? "metamask");
       else if (isWrongNetwork) await switchToSepolia();
       return true;
     } catch {
@@ -69,18 +94,65 @@ function useWalletState() {
     }
   }
 
+  /** One MetaMask transaction that tops up the session wallet. */
+  async function fundSession() {
+    setSessionError(null);
+    setNotice(null);
+    setFunding("wallet");
+    try {
+      await fundFromMetaMask(undefined, () => setFunding("block"));
+      await balance.refetch();
+    } catch (e) {
+      setSessionError(e);
+    } finally {
+      setFunding("idle");
+    }
+  }
+
+  async function returnSessionEth() {
+    setSessionError(null);
+    setNotice(null);
+    setReturning(true);
+    try {
+      const r = await returnLeftover();
+      setNotice(`Returned ${Number(formatEther(r.value)).toFixed(5)} ETH to ${shortAddress(r.to)}.`);
+      await balance.refetch();
+    } catch (e) {
+      setSessionError(e);
+    } finally {
+      setReturning(false);
+    }
+  }
+
+  async function disconnect() {
+    // MetaMask permits are cleared on purpose; the session wallet keeps its key (and permit) so the
+    // player can come back to an unfinished match.
+    if (!isSession) await sdk.permits.clear().catch(() => {});
+    await disconnectAsync();
+  }
+
   return {
-    address: account.address,
+    address: account.address as Hex | undefined,
     isConnected,
+    isSession,
     isConnecting: isConnecting || account.status === "reconnecting",
     isWrongNetwork,
     isSwitching,
     isLowBalance,
+    balanceWei: balance.data?.value,
     balanceEth: balance.data ? formatEther(balance.data.value) : undefined,
-    error: connectError ?? switchError ?? null,
+    error: connectError ?? switchError ?? sessionError ?? null,
+    notice,
+    funding,
+    returning,
+    funder: sessionFunder(),
     connect,
     switchToSepolia,
     ensureReady,
+    fundSession,
+    returnSessionEth,
+    disconnect,
+    dismissNotice: () => setNotice(null),
   };
 }
 

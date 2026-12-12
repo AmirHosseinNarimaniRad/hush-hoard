@@ -2,24 +2,27 @@ import { QueryClient } from "@tanstack/react-query";
 import { createConfig as createZamaConfig } from "@zama-fhe/react-sdk/wagmi";
 import { sepolia as sepoliaFhe } from "@zama-fhe/sdk/chains";
 import { web } from "@zama-fhe/sdk/web";
-import { getAddress } from "viem";
 import { createConfig, http } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
 
-export const HUSH_HOARD_ADDRESS = getAddress(
-  import.meta.env.VITE_HUSH_HOARD_ADDRESS || "0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816",
-);
+import { RPC_URL as rpcUrl } from "./network";
+import { sessionProvider } from "./session";
 
-const rpcUrl = import.meta.env.VITE_SEPOLIA_RPC_URL || sepoliaFhe.network;
+export { CHAIN, EXPLORER, FAUCET_URL, HUSH_HOARD_ADDRESS, RPC_URL } from "./network";
 
-export const CHAIN = sepolia;
-export const EXPLORER = "https://sepolia.etherscan.io";
-export const FAUCET_URL = "https://cloud.google.com/application/web3/faucet/ethereum/sepolia";
+/** Connector ids, so the wallet code can pick one. */
+export const METAMASK_ID = "injected";
+export const SESSION_ID = "session";
 
 export const wagmiConfig = createConfig({
   chains: [sepolia],
-  connectors: [injected()],
+  connectors: [
+    injected(),
+    // Quick play: the in-page session wallet, exposed as an injected-style provider so the game and
+    // the Zama SDK sign through it exactly as they would through MetaMask, without popups.
+    injected({ target: { id: SESSION_ID, name: "Quick play", provider: sessionProvider } }),
+  ],
   transports: { [sepolia.id]: http(rpcUrl) },
 });
 

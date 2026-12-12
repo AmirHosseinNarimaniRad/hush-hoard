@@ -4,13 +4,14 @@ import { useAccount } from "wagmi";
 import { sprite } from "../assets";
 import { Phase, eventsOf, readMatchState, readMatchesOf, sendTx } from "../game/chain";
 import { useSoloGame } from "../game/useSoloGame";
-import { walletErrorMessage } from "../wallet";
+import { useWallet, walletErrorMessage } from "../wallet";
 import { Confession } from "./Confession";
 import { Lair } from "./Lair";
 
 /** Start a new solo match, or resume the latest unfinished one. */
 export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
   const { address } = useAccount();
+  const wallet = useWallet();
   const [creating, setCreating] = useState<"wallet" | "block" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,10 +60,16 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
           </button>
         </div>
       )}
-      <button className="btn btn-primary" onClick={create} disabled={creating !== null || !address}>
+      <button className="btn btn-primary" onClick={create} disabled={creating !== null || !address || wallet.isLowBalance}>
         {creating === "wallet" ? "Confirm in your wallet…" : creating === "block" ? "Opening the lair…" : "Start a new match"}
       </button>
-      <p className="hint">One transaction to start, then one per move. Sepolia test ETH only.</p>
+      <p className="hint">
+        {wallet.isSession
+          ? wallet.isLowBalance
+            ? "Fund the Quick play wallet above to start."
+            : "Quick play signs for you: no wallet popups. Sepolia test ETH only."
+          : "MetaMask asks to confirm each move and each round's proof. Sepolia test ETH only."}
+      </p>
       {error && (
         <p className="private-error" role="alert">
           {error}
