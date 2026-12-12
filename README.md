@@ -111,8 +111,9 @@ flowchart LR
     background and queues your next move behind it.
   - Encrypts the selected grab speculatively while you decide, and enables multi-threaded encryption on GitHub Pages
     with a COOP/COEP service worker. A move typically shows its result 12 to 25 s after the click, mostly block time.
-  - **Quick play:** a throwaway session wallet in your browser, funded once from MetaMask (one confirmation), then no
-    popups. "Return leftover ETH" sends the rest back. **Play with MetaMask** works too (two confirmations per round).
+  - **Quick play** (the default): a throwaway session wallet in your browser, funded once from MetaMask, then no popups.
+    "Return leftover ETH" sends the rest back. **Play with MetaMask** works too; fund a "helper" wallet once and it
+    records the round proofs, so MetaMask only asks for your moves. See [Wallet prompts](#wallet-prompts).
   - **Play with friends:** create a lobby, share the invite link (`#/m/<id>`), everyone joins, the host starts. Each
     player sees the others' public moves (grabbed, peeked, escaped) but never how much they took. A turn clock lets
     anyone move on without a player who stalls past the 3-minute deadline.
@@ -169,11 +170,25 @@ Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.
 | Gas, `finalizeMatch` with the largest reveal (25 values, mock) | ~0.38M                                                        |
 | Gas, deploying the contract on Sepolia                         | 22.8M                                                         |
 
+## Wallet prompts
+
+Counted on the deployed build (`index-3gOx_922.js`, served locally so a MetaMask stand-in could count every request that
+opens a MetaMask window), one solo match each, December 2026:
+
+| Mode                         | Measured match                               | MetaMask prompts                                           | Full 8-round match |
+| ---------------------------- | -------------------------------------------- | ---------------------------------------------------------- | ------------------ |
+| **Quick play** (first visit) | 4 rounds: grab, grab, peek, flee; bag shown  | **2 once** (connect, fund), then **0** in the match        | 0 (+2 once)        |
+| **MetaMask + funded helper** | 4 rounds: grab, grab, peek, flee; bag shown  | **7**: connect, create, bag permit, 4 moves                | 11                 |
+| **MetaMask, no helper**      | 3 rounds (the dragon woke): grab, grab, peek | **10**: connect, create, permit, 3 moves, 3 proofs, result | 20                 |
+
+Without a helper a match costs `4 + 2 × rounds` prompts, with one `3 + rounds`. The connect prompt appears only on a
+site's first connection, and a network-switch prompt is added if MetaMask is not on Sepolia.
+
 ## Known limitations
 
 - **Testnet only and unaudited.** Sepolia FHEVM and relayer; no mainnet deployment.
 - **Each round needs a second transaction** (`finalizeRound`) to bring the KMS-signed result on-chain. Anyone can send
-  it, and the app does it automatically; with MetaMask that is a second confirmation per round.
+  it, and the app does it automatically; with MetaMask and no funded helper that is a second confirmation per round.
 - **Quick play keeps its key in `localStorage`.** Anything that can run script on the page could read it. That is
   acceptable for a few cents of test ETH, and the app says so.
 - **Waiting is real:** Sepolia blocks (12 s) plus decryption. The UI hides much of it by showing proof-backed results

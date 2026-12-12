@@ -97,3 +97,7 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
 25. **Queued moves are released by an effect too.** Found while measuring prompts: a move clicked while the screen still
     showed the previous round (its proof already recorded, poll not yet refreshed) was queued with nothing left to send
     it. An effect now sends a queued move whenever the chain is open for moves and no proof is in flight.
+26. **Prompt counts were measured on the deployed bundle served from localhost.** Chrome blocks the https Pages site
+    from calling the local MetaMask stand-in on 127.0.0.1, so the identical build (same `index-3gOx_922.js` hash as the
+    live site) was served with `vite preview` and every MetaMask request was counted. Results are in the README's
+    "Wallet prompts" section. Not measured with a real MetaMask extension.
