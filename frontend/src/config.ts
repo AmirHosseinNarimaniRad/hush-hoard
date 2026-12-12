@@ -24,6 +24,11 @@ export const wagmiConfig = createConfig({
     injected({ target: { id: SESSION_ID, name: "Quick play", provider: sessionProvider } }),
   ],
   transports: { [sepolia.id]: http(rpcUrl) },
+  // Off on purpose. With discovery on, wagmi adds a MetaMask connector that listens to MetaMask even
+  // while Quick play is active; funding the session wallet grants MetaMask access, MetaMask emits
+  // `accountsChanged`, and wagmi silently switches the game to MetaMask, so every move then pops up.
+  // MetaMask mode uses the plain `injected()` connector above, which only listens once connected.
+  multiInjectedProviderDiscovery: false,
 });
 
 // The Sepolia relayer is open: no API key and no proxy needed.

@@ -101,3 +101,8 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     from calling the local MetaMask stand-in on 127.0.0.1, so the identical build (same `index-3gOx_922.js` hash as the
     live site) was served with `vite preview` and every MetaMask request was counted. Results are in the README's
     "Wallet prompts" section. Not measured with a real MetaMask extension.
+27. **Wallet discovery (EIP-6963) is off.** It made wagmi add a MetaMask connector that listened to MetaMask while Quick
+    play was active. Funding the session wallet gave MetaMask access to the site, MetaMask announced the account, and
+    wagmi switched the game to MetaMask: every move after funding popped up. MetaMask mode only ever used the plain
+    `injected()` connector, so nothing is lost. Funding also re-selects the session wallet if anything switched it. The
+    earlier prompt counts missed this because the MetaMask stand-in sent no events; the stand-in now does.

@@ -2,7 +2,8 @@ import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { createElement, useState, type ReactNode } from "react";
 import { formatEther, UserRejectedRequestError, type Hex } from "viem";
 import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from "wagmi";
-import { CHAIN, METAMASK_ID, SESSION_ID } from "./config";
+import { getAccount } from "wagmi/actions";
+import { CHAIN, METAMASK_ID, SESSION_ID, wagmiConfig } from "./config";
 import { SESSION_MIN_WEI, fundFromMetaMask, returnLeftover, sessionAddress, sessionFunder } from "./session";
 import { WalletContext, useWalletContext } from "./walletContext";
 
@@ -45,7 +46,8 @@ function useWalletState() {
     query: { enabled: Boolean(account.address), refetchInterval: 15_000 },
   });
   // In MetaMask mode, the browser's session wallet can act as a "helper" that records proofs without popups.
-  const helperAddress = account.status === "connected" && account.connector?.id !== SESSION_ID ? sessionAddress() : null;
+  const helperAddress =
+    account.status === "connected" && account.connector?.id !== SESSION_ID ? sessionAddress() : null;
   const helperBalance = useBalance({
     address: helperAddress ?? undefined,
     chainId: CHAIN.id,
@@ -106,8 +108,14 @@ function useWalletState() {
     setSessionError(null);
     setNotice(null);
     setFunding("wallet");
+    const wasSession = getAccount(wagmiConfig).connector?.id === SESSION_ID;
     try {
       await fundFromMetaMask(undefined, () => setFunding("block"));
+      // Funding talks to MetaMask; make sure the game is still signing with the session wallet.
+      if (wasSession && getAccount(wagmiConfig).connector?.id !== SESSION_ID) {
+        await disconnectAsync();
+        await connect("session");
+      }
       await Promise.all([balance.refetch(), helperBalance.refetch()]);
     } catch (e) {
       setSessionError(e);
