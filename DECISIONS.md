@@ -32,3 +32,23 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
    match. Disconnecting MetaMask clears the decryption permit, as before.
 10. **Landing now offers Quick play first**, then "Play solo with MetaMask", then friends. Quick play
     is the default for people without a wallet too (it can be funded from a faucet).
+11. **Preloading.** The SDK has no "preload" call, but `sdk.relayer.fetchFheEncryptionKeyBytes()`
+    fetches and caches the public key and CRS (1.7 s); the app calls it in the background on load.
+    Measured: the first encryption took 8.1 s and later ones 6.3 s, so preloading alone only saves
+    the first move ~3.5 s.
+12. **Speculative encryption** (`frontend/src/game/preparedGrabs.ts`). Encryption runs in a worker
+    (0 ms main-thread stall measured), so the Lair encrypts the selected chip amount while the
+    player is still deciding. Each prepared ciphertext is used at most once (reusing one would put
+    an identical handle on-chain and reveal that two grabs were equal). Measured on the live site:
+    "Encrypting your grab" went from ~10 s to 0.0 s.
+13. **coi-serviceworker kept.** With COOP/COEP the SDK uses threads: 6.3 s → 3.5 s per encryption
+    (12-core Mac). GitHub Pages cannot send headers, so `frontend/public/coi-serviceworker.js`
+    (v0.1.7, MIT, vendored) adds them; it reloads the page once on first visit. Verified live:
+    `crossOriginIsolated === true`, all images, RPC reads, the relayer and the Quick play wallet
+    work. MetaMask injects through its extension content script and signs in its own window, so
+    COOP/COEP do not affect it; **not verified with a real MetaMask** (no extension in my browser).
+    Escape hatch: add `?nocoi` to the URL to unregister the worker.
+14. **Lagging RPC nodes.** The public Sepolia RPC is load-balanced; right after a block one node can
+    be a block behind. Seen twice: a queued move's simulation, and once the wallet's own gas
+    estimation, reverted with `WrongPhase`. `sendTx` now retries simulate+send (never after
+    broadcast) for up to ~12 s, and also recognises the raw selector `0x05fb5e1b`.
