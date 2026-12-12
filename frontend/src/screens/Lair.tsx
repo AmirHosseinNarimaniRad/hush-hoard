@@ -5,14 +5,20 @@ import { useWallet } from "../wallet";
 import { EXPLORER, FAUCET_URL } from "../config";
 import { Action, MAX_ROUNDS, Phase, ZERO_HANDLE } from "../game/chain";
 import { actionLabel } from "../game/confession";
-import type { Flight, Move, RoundResult, useSoloGame } from "../game/useSoloGame";
+import { SEAT_SPRITES, short } from "../game/seats";
+import type { Flight, Move, RoundResult, useMatchGame } from "../game/useMatchGame";
 
-type Game = ReturnType<typeof useSoloGame>;
+type Game = ReturnType<typeof useMatchGame>;
 
 const MOODS = [
   { label: "Calm", text: "Deep asleep. There is room for plenty more noise.", sprite: "dragon-asleep", tone: "calm" },
   { label: "Stirring", text: "One eye is twitching. Careful now.", sprite: "dragon-peek", tone: "stirring" },
-  { label: "About to wake", text: "Smoke from the nostrils. Very little noise left.", sprite: "dragon-stirring", tone: "danger" },
+  {
+    label: "About to wake",
+    text: "Smoke from the nostrils. Very little noise left.",
+    sprite: "dragon-stirring",
+    tone: "danger",
+  },
 ] as const;
 
 export function Lair({ game }: { game: Game }) {
@@ -40,6 +46,8 @@ export function Lair({ game }: { game: Game }) {
   if (!state || !me) return null;
   const { match } = state;
   const ghosts = state.seats.filter((s) => s.isGhost);
+  const mySeat = state.seats.indexOf(me);
+  const mySprite = game.multi ? SEAT_SPRITES[mySeat] : "thief-teal";
 
   // Public information only: the round's public wake result and whether a round is being resolved.
   const wokeKnown = match.woke || (result?.round === match.round && result.woke);
@@ -61,28 +69,51 @@ export function Lair({ game }: { game: Game }) {
       <section className={`stage ${wokeKnown ? "stage-awake" : ""}`} aria-label="The lair">
         <div className="stage-backdrop" style={{ ["--cave" as string]: `url(${sprite("cave")})` }} aria-hidden />
         <figure className="actor actor-you">
-          <img src={sprite(me.fled ? "thief-teal-run" : "thief-teal")} alt="" />
+          <img src={sprite(me.fled ? `${mySprite}-run` : mySprite)} alt="" />
           <figcaption>{me.fled ? "You (escaped)" : "You"}</figcaption>
         </figure>
         <figure className={`dragon ${resolving ? "dragon-listening" : ""}`}>
           <img src={sprite(dragon)} alt={wokeKnown ? "The dragon is awake" : "The dragon is asleep"} />
         </figure>
-        <div className="ghosts">
-          {ghosts.map((_, i) => (
-            <figure key={i} className="actor actor-ghost">
-              <img src={sprite(i === 0 ? "ghost" : "ghost-run")} alt="" />
-              <figcaption>
-                Ghost {i + 1} <span className="badge">still here?</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        {game.multi && (
+          <div className="ghosts rivals">
+            {state.seats.map((s, i) =>
+              s === me ? null : (
+                <figure key={i} className="actor actor-rival">
+                  <img src={sprite(s.fled ? `${SEAT_SPRITES[i]}-run` : SEAT_SPRITES[i])} alt="" />
+                  <figcaption>
+                    {short(s.player)} <span className="badge">{rivalStatus(s, match.phase)}</span>
+                  </figcaption>
+                </figure>
+              ),
+            )}
+          </div>
+        )}
+        {ghosts.length > 0 && (
+          <div className="ghosts">
+            {ghosts.map((_, i) => (
+              <figure key={i} className="actor actor-ghost">
+                <img src={sprite(i === 0 ? "ghost" : "ghost-run")} alt="" />
+                <figcaption>
+                  Ghost {i + 1} <span className="badge">still here?</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
       </section>
 
-      {flight && <WaitSteps flight={flight} result={result} onRetry={game.retryListen} />}
+      {flight && <WaitSteps flight={flight} result={result} multi={game.multi} onRetry={game.retryListen} />}
+      {game.multi && match.phase === Phase.Acting && <TurnClock game={game} />}
       {!flight && result && result.round === match.round - 1 && <RoundChip result={result} />}
       {result && result.submit !== "done" && flight?.step === "verified" && (
-        <ProofStatus result={result} queued={queued} isSession={wallet.isSession} onRetry={game.retryRound} onCancelQueued={game.cancelQueued} />
+        <ProofStatus
+          result={result}
+          queued={queued}
+          isSession={wallet.isSession}
+          onRetry={game.retryRound}
+          onCancelQueued={game.cancelQueued}
+        />
       )}
       {notice && (
         <div className="banner banner-error" role="alert">
@@ -128,7 +159,13 @@ export function Lair({ game }: { game: Game }) {
               ))}
             </div>
             <div className="action-buttons">
-              <ActionButton kind="grab" label={`Grab ${amount}`} icon="icon-grab" onClick={() => game.act({ kind: "grab", amount })} queued={queued} />
+              <ActionButton
+                kind="grab"
+                label={`Grab ${amount}`}
+                icon="icon-grab"
+                onClick={() => game.act({ kind: "grab", amount })}
+                queued={queued}
+              />
               <ActionButton
                 kind="peek"
                 label={me.peekUsed ? "Peek used" : "Peek"}
@@ -137,9 +174,17 @@ export function Lair({ game }: { game: Game }) {
                 onClick={() => game.act({ kind: "peek" })}
                 queued={queued}
               />
-              <ActionButton kind="flee" label="Flee" icon="icon-flee" onClick={() => game.act({ kind: "flee" })} queued={queued} />
+              <ActionButton
+                kind="flee"
+                label="Flee"
+                icon="icon-flee"
+                onClick={() => game.act({ kind: "flee" })}
+                queued={queued}
+              />
             </div>
-            {queued && <p className="hint">Your move is queued and goes out as soon as the last round's proof is recorded.</p>}
+            {queued && (
+              <p className="hint">Your move is queued and goes out as soon as the last round's proof is recorded.</p>
+            )}
           </div>
         ) : (
           <div className="action-panel action-panel-idle">
@@ -148,10 +193,50 @@ export function Lair({ game }: { game: Game }) {
         )}
       </section>
 
-      {me.mood !== ZERO_HANDLE && <PeekCard handle={me.mood} round={me.actions.findIndex((a) => a === Action.Peek) + 1} />}
+      {me.mood !== ZERO_HANDLE && (
+        <PeekCard handle={me.mood} round={me.actions.findIndex((a) => a === Action.Peek) + 1} />
+      )}
 
       <RoundLog game={game} />
     </main>
+  );
+}
+
+/** What everyone can see about another player: whether they moved this round, and which move. */
+function rivalStatus(s: Game["me"] & object, phase: number): string {
+  if (s.fled) return "escaped";
+  if (phase !== Phase.Acting) return "inside";
+  return s.action === Action.Grab ? "grabbed" : s.action === Action.Peek ? "peeked" : "thinking…";
+}
+
+/** Turn deadline. Once it passes anyone may push the round on; players who have not moved count as fled. */
+function TurnClock({ game }: { game: Game }) {
+  const { state } = game;
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!state) return null;
+  const left = Math.ceil(state.match.deadline - now);
+  const waitingOn = state.seats.filter((s) => !s.isGhost && !s.fled && s.action === Action.None).length;
+  if (waitingOn === 0) return null;
+  return (
+    <div className="turn-clock">
+      {left > 0 ? (
+        <span>
+          Waiting on {waitingOn} {waitingOn === 1 ? "thief" : "thieves"} · {Math.floor(left / 60)}:
+          {String(left % 60).padStart(2, "0")} left
+        </span>
+      ) : (
+        <>
+          <span>Time is up. Players who have not moved can be counted as fled.</span>
+          <button className="btn btn-small" onClick={game.forceResolve}>
+            Move on without them
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -159,7 +244,11 @@ function idleText(game: Game): string {
   const { state, me, final } = game;
   if (!state || !me) return "";
   if (final || state.match.phase >= Phase.AwaitingFinal) return "Opening the vault for the confession…";
-  if (me.fled) return "You slipped out. Waiting for the reveal…";
+  if (me.fled)
+    return game.multi
+      ? "You slipped out. Waiting for the others to finish…"
+      : "You slipped out. Waiting for the reveal…";
+  if (game.flight?.step === "others") return "Your move is in. Waiting for the other thieves…";
   if (game.flight && game.flight.step !== "verified") return "Wait for the dragon…";
   return "Waiting for the round to settle…";
 }
@@ -175,7 +264,11 @@ function ActionButton(props: {
   const isQueued = props.queued?.kind === props.kind;
   const cls = props.kind === "grab" ? "btn-primary" : props.kind === "peek" ? "btn-secondary" : "btn-danger";
   return (
-    <button className={`btn ${cls} action-btn`} onClick={props.onClick} disabled={props.disabled || props.queued !== null}>
+    <button
+      className={`btn ${cls} action-btn`}
+      onClick={props.onClick}
+      disabled={props.disabled || props.queued !== null}
+    >
       <img src={sprite(props.icon)} alt="" />
       {isQueued ? "Queued…" : props.label}
     </button>
@@ -184,19 +277,29 @@ function ActionButton(props: {
 
 const STEPS: { key: Flight["step"]; title: string; text: string }[] = [
   { key: "sealing", title: "Sealing your move", text: "Encrypted in your browser and sent to Sepolia." },
-  { key: "listening", title: "The dragon listens", text: "The contract adds up the noise and compares it, still encrypted." },
+  { key: "others", title: "The others decide", text: "The round resolves when every thief still inside has moved." },
+  {
+    key: "listening",
+    title: "The dragon listens",
+    text: "The contract adds up the noise and compares it, still encrypted.",
+  },
   { key: "verified", title: "Verified", text: "The Zama KMS decrypted only the yes/no answer, with a proof." },
 ];
 
-function WaitSteps({ flight, result, onRetry }: { flight: Flight; result: RoundResult | null; onRetry: () => void }) {
-  const current = STEPS.findIndex((s) => s.key === flight.step);
+function WaitSteps(props: { flight: Flight; result: RoundResult | null; multi: boolean; onRetry: () => void }) {
+  const { flight, result, onRetry } = props;
+  const steps = props.multi ? STEPS : STEPS.filter((s) => s.key !== "others");
+  const current = steps.findIndex((s) => s.key === flight.step);
   const elapsed = useElapsed(flight.step);
   return (
     <section className="wait" aria-live="polite">
       <ol className="wait-steps">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s.key} className={i < current ? "done" : i === current ? "active" : "todo"}>
-            <img src={sprite(i < current || (i === current && s.key === "verified") ? "icon-check" : "icon-wait")} alt="" />
+            <img
+              src={sprite(i < current || (i === current && s.key === "verified") ? "icon-check" : "icon-wait")}
+              alt=""
+            />
             <div>
               <strong>{s.title}</strong>
               <span>{i === current && flight.detail ? flight.detail : s.text}</span>
@@ -331,7 +434,14 @@ function RoundLog({ game }: { game: Game }) {
           return (
             <li key={r}>
               <span>Round {r + 1}</span>
-              <span>You: {actionLabel(me.actions[r])}</span>
+              <span>
+                {state.seats
+                  .filter((s) => !s.isGhost)
+                  .map(
+                    (s) => `${s === me ? "You" : short(s.player)}: ${s.actions[r] ? actionLabel(s.actions[r]) : "out"}`,
+                  )
+                  .join(" · ")}
+              </span>
               <span>{woke ? "The dragon woke" : pending ? "Being resolved" : "Quiet"}</span>
             </li>
           );

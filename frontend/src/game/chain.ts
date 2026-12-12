@@ -11,6 +11,7 @@ export const Action = { None: 0, Grab: 1, Peek: 2, Flee: 3 } as const;
 export type ActionValue = (typeof Action)[keyof typeof Action];
 
 export const MAX_ROUNDS = 8;
+export const MAX_SEATS = 4;
 export const ZERO_HANDLE = `0x${"0".repeat(64)}` as Hex;
 
 export type MatchView = {
@@ -104,7 +105,17 @@ export async function readRevealHandles(id: bigint): Promise<Hex[]> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type WriteName = "createSolo" | "grab" | "peek" | "flee" | "finalizeRound" | "finalizeMatch" | "forceResolve";
+type WriteName =
+  | "createSolo"
+  | "createMatch"
+  | "join"
+  | "start"
+  | "grab"
+  | "peek"
+  | "flee"
+  | "finalizeRound"
+  | "finalizeMatch"
+  | "forceResolve";
 
 /**
  * Simulates first (so contract errors are readable before the wallet pops up), then sends and
@@ -160,7 +171,8 @@ export function revertName(error: unknown): string | undefined {
     }
   }
   // Errors re-thrown by a wallet's own gas estimation can arrive undecoded, as a raw selector.
-  const text = error instanceof Error ? `${error.message} ${(error as { details?: string }).details ?? ""}` : String(error);
+  const text =
+    error instanceof Error ? `${error.message} ${(error as { details?: string }).details ?? ""}` : String(error);
   if (text.includes(WRONG_PHASE_SELECTOR)) return "WrongPhase";
   return undefined;
 }

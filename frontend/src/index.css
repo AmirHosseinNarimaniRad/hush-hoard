@@ -28,7 +28,14 @@
   --panel-radius: 18px;
   --outline: 3px solid var(--ink);
 
-  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    ui-rounded,
+    "SF Pro Rounded",
+    "Nunito",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   color: var(--cream);
   background: var(--cave-0);
   -webkit-font-smoothing: antialiased;
@@ -44,8 +51,7 @@ body {
   min-height: 100vh;
   background:
     radial-gradient(ellipse 90% 60% at 50% 0%, var(--cave-3), transparent 70%),
-    radial-gradient(ellipse 120% 70% at 50% 110%, var(--cave-2), transparent 70%),
-    var(--cave-0);
+    radial-gradient(ellipse 120% 70% at 50% 110%, var(--cave-2), transparent 70%), var(--cave-0);
 }
 
 h1,
@@ -277,7 +283,13 @@ img {
   height: calc(100% + 40px);
   transform: translateX(-50%);
   background:
-    linear-gradient(180deg, rgba(18, 14, 34, 0.35) 0%, rgba(42, 33, 72, 0.1) 40%, rgba(18, 14, 34, 0.6) 80%, var(--cave-0) 98%),
+    linear-gradient(
+      180deg,
+      rgba(18, 14, 34, 0.35) 0%,
+      rgba(42, 33, 72, 0.1) 40%,
+      rgba(18, 14, 34, 0.6) 80%,
+      var(--cave-0) 98%
+    ),
     radial-gradient(ellipse 70% 60% at 50% 55%, transparent 40%, rgba(28, 22, 51, 0.6) 100%),
     url("/sprites/cave.webp") center 35% / cover no-repeat;
   filter: hue-rotate(-48deg) saturate(0.95) brightness(0.68);
@@ -1269,4 +1281,117 @@ img {
 }
 .cta-note strong {
   color: var(--gold-light);
+}
+
+/* ---------- Friends: lobby and rivals ---------- */
+
+.friends-art {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.friends-art img {
+  width: min(84px, 20vw);
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+}
+.friends-art img:nth-child(even) {
+  transform: translateY(8px);
+}
+.join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 26rem;
+  margin-top: 8px;
+}
+.join-form label {
+  font-weight: 700;
+}
+.join-form > div,
+.invite-row {
+  display: flex;
+  gap: 8px;
+}
+.join-form input,
+.invite-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: var(--outline);
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--parchment-text);
+  font: inherit;
+}
+.invite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  font-weight: 700;
+}
+.lobby .solo-home-dragon {
+  width: min(200px, 50vw);
+}
+.lobby-seats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby-seats li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border: var(--outline);
+  border-radius: var(--panel-radius);
+  background: rgba(0, 0, 0, 0.25);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.lobby-seats li.empty img {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+.lobby-seats img {
+  width: 100%;
+  max-width: 72px;
+}
+.lobby-seats .badge {
+  text-align: center;
+}
+.rivals {
+  flex-wrap: wrap;
+}
+.actor-rival img {
+  max-width: 84px;
+}
+.turn-clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 2px dashed var(--gold);
+  border-radius: var(--panel-radius);
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .lobby-seats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .actor-rival img {
+    max-width: 60px;
+  }
+  .actor-rival figcaption {
+    font-size: 0.7rem;
+  }
 }

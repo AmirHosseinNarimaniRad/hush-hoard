@@ -113,7 +113,10 @@ flowchart LR
     with a COOP/COEP service worker. A move typically shows its result 12 to 25 s after the click, mostly block time.
   - **Quick play:** a throwaway session wallet in your browser, funded once from MetaMask (one confirmation), then no
     popups. "Return leftover ETH" sends the rest back. **Play with MetaMask** works too (two confirmations per round).
-  - Recovers any match from chain state after a refresh (`#/solo/<id>` in the URL).
+  - **Play with friends:** create a lobby, share the invite link (`#/m/<id>`), everyone joins, the host starts. Each
+    player sees the others' public moves (grabbed, peeked, escaped) but never how much they took. A turn clock lets
+    anyone move on without a player who stalls past the 3-minute deadline.
+  - Recovers any match from chain state after a refresh (`#/solo/<id>` or `#/m/<id>` in the URL).
 
 ## Run it
 

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAccount } from "wagmi";
 import { sprite } from "../assets";
 import { Phase, eventsOf, readMatchState, readMatchesOf, sendTx } from "../game/chain";
-import { useSoloGame } from "../game/useSoloGame";
+import { useMatchGame } from "../game/useMatchGame";
 import { useWallet, walletErrorMessage } from "../wallet";
 import { Confession } from "./Confession";
 import { Lair } from "./Lair";
@@ -35,7 +35,8 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
     try {
       const receipt = await sendTx("createSolo", [], address, () => setCreating("block"));
       const ev = eventsOf(receipt).find((e) => e.eventName === "MatchCreated");
-      if (!ev || ev.eventName !== "MatchCreated") throw new Error("Match created, but its id was not found in the receipt.");
+      if (!ev || ev.eventName !== "MatchCreated")
+        throw new Error("Match created, but its id was not found in the receipt.");
       onOpen(ev.args.id);
     } catch (e) {
       setError(walletErrorMessage(e));
@@ -60,8 +61,18 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
           </button>
         </div>
       )}
-      <button className="btn btn-primary" onClick={create} disabled={creating !== null || !address || wallet.isLowBalance}>
-        {creating === "wallet" ? (wallet.isSession ? "Signing…" : "Confirm in your wallet…") : creating === "block" ? "Opening the lair…" : "Start a new match"}
+      <button
+        className="btn btn-primary"
+        onClick={create}
+        disabled={creating !== null || !address || wallet.isLowBalance}
+      >
+        {creating === "wallet"
+          ? wallet.isSession
+            ? "Signing…"
+            : "Confirm in your wallet…"
+          : creating === "block"
+            ? "Opening the lair…"
+            : "Start a new match"}
       </button>
       <p className="hint">
         {wallet.isSession
@@ -80,7 +91,7 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
 }
 
 export function SoloMatch({ id, onPlayAgain }: { id: bigint; onPlayAgain: () => void }) {
-  const game = useSoloGame(id);
+  const game = useMatchGame(id);
   const { address } = useAccount();
 
   if (game.loading) return <main className="placeholder">Reading match #{id.toString()} from Sepolia…</main>;
@@ -98,12 +109,15 @@ export function SoloMatch({ id, onPlayAgain }: { id: bigint; onPlayAgain: () => 
     return (
       <main className="placeholder">
         <h2>Not your match</h2>
-        <p>{address ? "The connected wallet has no seat in this match." : "Connect the wallet that played this match."}</p>
+        <p>
+          {address ? "The connected wallet has no seat in this match." : "Connect the wallet that played this match."}
+        </p>
         <button className="btn btn-secondary" onClick={onPlayAgain}>
           Back
         </button>
       </main>
     );
-  if (game.state.match.phase >= Phase.AwaitingFinal || game.final) return <Confession game={game} onPlayAgain={onPlayAgain} />;
+  if (game.state.match.phase >= Phase.AwaitingFinal || game.final)
+    return <Confession game={game} onPlayAgain={onPlayAgain} />;
   return <Lair game={game} />;
 }

@@ -1,12 +1,13 @@
 import { useAccount } from "wagmi";
 import { sprite } from "../assets";
 import { useWallet } from "../wallet";
+import { SEAT_SPRITES } from "../game/seats";
 import { EXPLORER } from "../config";
 import { Action, Phase } from "../game/chain";
 import { buildConfession, type ConfessionSeat } from "../game/confession";
-import type { useSoloGame } from "../game/useSoloGame";
+import type { useMatchGame } from "../game/useMatchGame";
 
-type Game = ReturnType<typeof useSoloGame>;
+type Game = ReturnType<typeof useMatchGame>;
 
 export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () => void }) {
   const { address } = useAccount();
@@ -42,7 +43,9 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
         ? "Caught! The dragon took it all back."
         : you.finalBag === 0
           ? "You escaped, but with an empty bag."
-          : "You escaped, but a ghost hoarded more.";
+          : state.match.solo
+            ? "You escaped, but a ghost hoarded more."
+            : "You escaped, but someone hoarded more.";
 
   return (
     <main className="confession">
@@ -57,8 +60,7 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
               : c.rounds >= 8
                 ? "The dragon slept through all eight rounds."
                 : `The dragon never woke. The match ended after round ${c.rounds}, once no player was left inside.`}{" "}
-            Its threshold was{" "}
-            <strong>{c.threshold}</strong> coins of noise.
+            Its threshold was <strong>{c.threshold}</strong> coins of noise.
           </p>
         </div>
       </header>
@@ -81,7 +83,7 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
             {c.seats.map((s, i) => (
               <tr key={i} className={`${s.isYou ? "row-you" : ""} ${s.winner ? "row-winner" : ""}`}>
                 <th scope="row">
-                  <img src={sprite(s.isGhost ? "ghost" : "thief-teal")} alt="" />
+                  <img src={sprite(s.isGhost ? "ghost" : state.match.solo ? "thief-teal" : SEAT_SPRITES[i])} alt="" />
                   {s.label}
                 </th>
                 {s.grabs.map((g, r) => (
@@ -109,15 +111,16 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
       </div>
 
       <p className="hint">
-        Noise is the running total of every grab, ghosts included. The dragon wakes the first round it reaches the threshold.
-        Ghosts slip away at random; a 0 means that ghost had already left.
+        {state.match.solo
+          ? "Noise is the running total of every grab, ghosts included. The dragon wakes the first round it reaches the threshold. Ghosts slip away at random; a 0 means that ghost had already left."
+          : "Noise is the running total of every grab. The dragon wakes the first round it reaches the threshold. Now you know who was greedy."}
       </p>
 
       <FinalizeStatus game={game} settled={settled} />
 
       <div className="cta">
         <button className="btn btn-primary" onClick={onPlayAgain}>
-          Play again
+          {state.match.solo ? "Play again" : "New match with friends"}
         </button>
       </div>
     </main>

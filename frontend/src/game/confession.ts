@@ -38,7 +38,7 @@ export function buildConfession(state: MatchState, you: string | undefined, reve
 
   const out: ConfessionSeat[] = seats.map((s) => {
     const isYou = !s.isGhost && you !== undefined && s.player.toLowerCase() === you.toLowerCase();
-    const label = s.isGhost ? `Ghost ${++ghostNo}` : isYou ? "You" : `${s.player.slice(0, 6)}…`;
+    const label = s.isGhost ? `Ghost ${++ghostNo}` : isYou ? "You" : `${s.player.slice(0, 6)}…${s.player.slice(-4)}`;
     const grabs: (number | null)[] = [];
     for (let r = 0; r < rounds; r++) {
       const recorded = s.grabs[r] !== ZERO_HANDLE;

@@ -6,22 +6,32 @@ import { ContractStatus } from "./components/ContractStatus";
 import { WalletBanners } from "./components/WalletBanners";
 import { WalletButton } from "./components/WalletButton";
 import { Landing } from "./screens/Landing";
+import { FriendsHome, MatchRoom } from "./screens/Friends";
 import { SoloHome, SoloMatch } from "./screens/Solo";
 import { useWallet, type WalletKind } from "./wallet";
 
-type Screen = { name: "landing" } | { name: "solo" } | { name: "match"; id: bigint } | { name: "friends" };
+type Screen =
+  | { name: "landing" }
+  | { name: "solo" }
+  | { name: "match"; id: bigint }
+  | { name: "friends" }
+  | { name: "room"; id: bigint };
 
 /** Hash routes keep the match in the URL, so a refresh (or a shared link) lands back in it. */
 function parseHash(hash: string): Screen {
   const m = hash.match(/^#\/solo\/(\d+)$/);
   if (m) return { name: "match", id: BigInt(m[1]) };
+  const room = hash.match(/^#\/m\/(\d+)$/);
+  if (room) return { name: "room", id: BigInt(room[1]) };
   if (hash === "#/solo") return { name: "solo" };
   if (hash === "#/friends") return { name: "friends" };
   return { name: "landing" };
 }
 
 function toHash(s: Screen): string {
-  return s.name === "match" ? `#/solo/${s.id}` : s.name === "landing" ? "#/" : `#/${s.name}`;
+  if (s.name === "match") return `#/solo/${s.id}`;
+  if (s.name === "room") return `#/m/${s.id}`;
+  return s.name === "landing" ? "#/" : `#/${s.name}`;
 }
 
 export default function App() {
@@ -45,7 +55,7 @@ export default function App() {
     if (await wallet.ensureReady(kind)) navigate(next);
   }
 
-  const needsWallet = screen.name === "solo" || screen.name === "match";
+  const needsWallet = screen.name !== "landing";
   const ready = wallet.isConnected && !wallet.isWrongNetwork;
 
   return (
@@ -64,23 +74,43 @@ export default function App() {
           busy={wallet.isConnecting || wallet.isSwitching}
           onQuickPlay={() => go({ name: "solo" }, "session")}
           onPlaySolo={() => go({ name: "solo" }, "metamask")}
-          onPlayFriends={() => go({ name: "friends" })}
+          onPlayFriends={() => navigate({ name: "friends" })}
         />
       )}
       {needsWallet && !ready && (
         <main className="placeholder">
-          <h2>Connect to keep playing</h2>
-          <p>Your match lives on Sepolia. Connect the wallet you played with to pick it up.</p>
+          {screen.name === "room" ? (
+            <>
+              <h2>Match #{screen.id.toString()}</h2>
+              <p>
+                You were invited to a Hush Hoard match on Sepolia. Quick play makes a throwaway wallet in this browser
+                (fund it once with a little test ETH); or use MetaMask.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Connect to keep playing</h2>
+              <p>Your match lives on Sepolia. Connect a wallet to start, or the one you played with to pick it up.</p>
+            </>
+          )}
           {wallet.isConnected ? (
             <button className="btn btn-primary" onClick={() => wallet.ensureReady()} disabled={wallet.isSwitching}>
               Switch to Sepolia
             </button>
           ) : (
             <div className="cta">
-              <button className="btn btn-primary" onClick={() => wallet.ensureReady("session")} disabled={wallet.isConnecting}>
+              <button
+                className="btn btn-primary"
+                onClick={() => wallet.ensureReady("session")}
+                disabled={wallet.isConnecting}
+              >
                 Quick play wallet
               </button>
-              <button className="btn btn-secondary" onClick={() => wallet.ensureReady("metamask")} disabled={wallet.isConnecting}>
+              <button
+                className="btn btn-secondary"
+                onClick={() => wallet.ensureReady("metamask")}
+                disabled={wallet.isConnecting}
+              >
                 MetaMask
               </button>
             </div>
@@ -91,14 +121,9 @@ export default function App() {
       {screen.name === "match" && ready && (
         <SoloMatch key={screen.id.toString()} id={screen.id} onPlayAgain={() => navigate({ name: "solo" })} />
       )}
-      {screen.name === "friends" && (
-        <main className="placeholder">
-          <h2>Lobby</h2>
-          <p>Matches with friends are coming next. Solo mode is ready.</p>
-          <button className="btn btn-secondary" onClick={() => navigate({ name: "landing" })}>
-            Back
-          </button>
-        </main>
+      {screen.name === "friends" && ready && <FriendsHome onOpen={(id) => navigate({ name: "room", id })} />}
+      {screen.name === "room" && ready && (
+        <MatchRoom key={screen.id.toString()} id={screen.id} onLeave={() => navigate({ name: "friends" })} />
       )}
 
       <footer className="footer">

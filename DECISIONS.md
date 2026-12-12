@@ -60,3 +60,14 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     `hardhat.config.ts` so the same command also tries it. The README links the source in the repo meanwhile.
 17. **README numbers are measured, not estimated:** gas figures come from the mock test logs and the Sepolia deployment
     receipt; timings from the live site.
+18. **Multiplayer reuses the solo engine** (`useSoloGame` became `useMatchGame`). Added: a "the others decide" step
+    after your move; any tab that sees a round pending decrypts it; the player whose move closed the round records the
+    proof, and Quick play tabs record it after 12 s if nobody has; a turn clock with "Move on without them"
+    (`forceResolve`) after the 3-minute deadline. Lobby at `#/friends`, rooms at `#/m/<id>` (the invite link). The host
+    may start alone. Seats get a fixed thief colour. Multiplayer polls every 3 s, also in background tabs. Verified with
+    a 2-player match on Sepolia (#9: Quick play host + MetaMask stand-in guest; grab, flee, peek, early end, confession
+    on both sides). The turn clock and `forceResolve` path were not exercised in the browser (they are covered by the
+    contract tests).
+19. **The coi service worker also registers on localhost now**, and it blocks page `fetch`es to the local wallet bridge
+    used for testing. Local tests with the bridge use `?nocoi`. Real MetaMask is unaffected (it talks to its extension,
+    not over `fetch`).

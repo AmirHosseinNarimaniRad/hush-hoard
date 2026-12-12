@@ -7,6 +7,7 @@ import { walletErrorMessage } from "../wallet";
 import { SESSION_ID } from "../config";
 import { usePreparedGrabs } from "./preparedGrabs";
 import {
+  Action,
   MAX_ROUNDS,
   Phase,
   clearOf,
@@ -20,7 +21,8 @@ import {
 } from "./chain";
 
 export type Move = { kind: "grab"; amount: number } | { kind: "peek" } | { kind: "flee" };
-export type Step = "sealing" | "listening" | "verified";
+/** "others": your move is in, other players still have to act (multiplayer). */
+export type Step = "sealing" | "others" | "listening" | "verified";
 export type SubmitState = "idle" | "sending" | "confirming" | "done" | "failed";
 
 export type Flight = {
@@ -58,7 +60,7 @@ function friendly(error: unknown): string {
   return msg;
 }
 
-export function useSoloGame(id: bigint) {
+export function useMatchGame(id: bigint) {
   const sdk = useZamaSDK();
   const { address, connector } = useAccount();
   const signHint = connector?.id === SESSION_ID ? "Signing…" : "Confirm in your wallet";
@@ -67,9 +69,13 @@ export function useSoloGame(id: bigint) {
   const query = useQuery({
     queryKey: ["match", id.toString()],
     queryFn: () => readMatchState(id),
-    refetchInterval: 8_000,
+    // Multiplayer polls faster: other players' moves only show up through polling.
+    refetchInterval: (q) => (q.state.data && !q.state.data.match.solo ? 3_000 : 8_000),
+    // Keep following other players while this tab is in the background (players switch to chat to bluff).
+    refetchIntervalInBackground: true,
   });
   const state = query.data;
+  const multi = state ? !state.match.solo : false;
   // Latest state for async code: a queued move starts right after a refresh, before React re-renders.
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -86,6 +92,9 @@ export function useSoloGame(id: bigint) {
   const queuedRef = useRef<Move | null>(null);
   const busy = useRef(new Set<string>());
   const grabs = usePreparedGrabs(address);
+  /** Quick play signs without popups, so this tab may record proofs that other players' moves produced. */
+  const autoSign = useRef(false);
+  autoSign.current = connector?.id === SESSION_ID;
   /** Set when this tab drove the match into the reveal, so the result is recorded without a click. */
   const autoReveal = useRef(false);
 
@@ -205,6 +214,15 @@ export function useSoloGame(id: bigint) {
         putResult({ round, woke, proof: res.decryptionProof, submit: "idle" });
         setFlight((f) => (f ? { ...f, step: "verified", detail: undefined } : f));
         if (auto) await submitRound();
+        else if (autoSign.current) {
+          // Another player's move closed the round. Their tab records the proof; if it has not
+          // landed after a while (they closed the tab, say), record it from here.
+          setTimeout(() => {
+            const r = resultRef.current;
+            const s = stateRef.current;
+            if (r?.round === round && r.submit === "idle" && s?.match.phase === Phase.AwaitingRound) void submitRound();
+          }, 12_000);
+        }
       } catch (error) {
         setFlight((f) => (f ? { ...f, error: friendly(error) } : f));
       } finally {
@@ -233,8 +251,13 @@ export function useSoloGame(id: bigint) {
           receipt = await sendTx(move.kind, [id], address, onSent);
         }
         const pending = eventsOf(receipt).find((e) => e.eventName === "RoundPending");
-        await refresh();
-        if (!pending || pending.eventName !== "RoundPending") return setFlight(null);
+        const fresh = await refresh();
+        if (!pending || pending.eventName !== "RoundPending") {
+          // Multiplayer: the round resolves once every player still inside has acted.
+          if (!fresh.match.solo && fresh.match.phase === Phase.Acting && fresh.match.round === round)
+            return setFlight((f) => (f ? { ...f, step: "others", detail: undefined } : f));
+          return setFlight(null);
+        }
         setFlight((f) => (f ? { ...f, round: pending.args.round, step: "listening", detail: undefined } : f));
         await listen(pending.args.round, pending.args.wokeHandle, true);
       } catch (error) {
@@ -247,6 +270,27 @@ export function useSoloGame(id: bigint) {
     [address, grabs, id, listen, refresh, signHint],
   );
   runMoveRef.current = runMove;
+
+  /** After the turn deadline anyone may move the round on; players who did not act count as fled. */
+  const forceResolve = useCallback(async () => {
+    if (!address || busy.current.has("force")) return;
+    busy.current.add("force");
+    setNotice(null);
+    try {
+      const receipt = await sendTx("forceResolve", [id], address);
+      const pending = eventsOf(receipt).find((e) => e.eventName === "RoundPending");
+      await refresh();
+      if (pending && pending.eventName === "RoundPending") {
+        const round = pending.args.round;
+        setFlight({ move: { kind: "peek" }, round, step: "listening" });
+        await listen(round, pending.args.wokeHandle, true);
+      }
+    } catch (error) {
+      setNotice(friendly(error));
+    } finally {
+      busy.current.delete("force");
+    }
+  }, [address, id, listen, refresh]);
 
   /** Player input. Queues the move while the previous round's proof is being recorded. */
   const act = useCallback(
@@ -268,13 +312,34 @@ export function useSoloGame(id: bigint) {
   useEffect(() => {
     if (!state) return;
     const { phase, round, wokeHandle } = state.match;
-    if (phase === Phase.AwaitingRound && !flight && resultRef.current?.round !== round) {
+    const mine = state.seats.find((s) => !s.isGhost && address && s.player.toLowerCase() === address.toLowerCase());
+    const waitingOthers = flight?.step === "others";
+    if (waitingOthers && (phase !== Phase.Acting || round !== flight.round) && phase !== Phase.AwaitingRound) {
+      // The round was resolved and recorded between two polls: nothing left to show for it.
+      setFlight(null);
+      return;
+    }
+    if (phase === Phase.Acting && !flight && mine && !mine.fled && mine.action !== Action.None) {
+      // Back after a refresh, with this round's move already in.
+      setFlight({ move: { kind: "peek" }, round, step: "others" });
+      return;
+    }
+    if (phase === Phase.AwaitingRound && (!flight || waitingOthers) && resultRef.current?.round !== round) {
       // A round was submitted (maybe before a refresh) but not recorded: decrypt it again.
       setFlight({ move: { kind: "peek" }, round, step: "listening", detail: "Picking up where you left off" });
       void listen(round, wokeHandle, false);
     }
     if (phase === Phase.AwaitingFinal && !finalRef.current) void startReveal(false);
-  }, [state, flight, listen, startReveal]);
+  }, [state, flight, listen, startReveal, address]);
+
+  // Someone else recorded this round's proof: the chain has moved on, so ours is done too.
+  useEffect(() => {
+    const r = resultRef.current;
+    if (!state || !r || r.submit === "done" || busy.current.has("finalizeRound")) return;
+    const { phase, round } = state.match;
+    // Only trust forward movement: a poll that started before our move can still return the old round.
+    if (round > r.round || phase >= Phase.AwaitingFinal) putResult({ ...r, submit: "done" });
+  }, [state]);
 
   // Clear the waiting panel once a round has been verified and recorded.
   useEffect(() => {
@@ -299,12 +364,17 @@ export function useSoloGame(id: bigint) {
     !isOver &&
     !flight?.error &&
     (flight === null || flight.step === "verified") &&
-    (state.match.phase === Phase.Acting || state.match.phase === Phase.AwaitingRound) &&
+    ((state.match.phase === Phase.Acting && me.action === Action.None) || state.match.phase === Phase.AwaitingRound) &&
     state.match.round <= MAX_ROUNDS;
+
+  const deadlinePassed = !!state && state.match.phase === Phase.Acting && Date.now() / 1000 > state.match.deadline;
 
   return {
     state,
     me,
+    multi,
+    deadlinePassed,
+    forceResolve,
     loading: query.isLoading,
     loadError: query.error,
     flight,
