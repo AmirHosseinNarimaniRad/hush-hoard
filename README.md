@@ -192,7 +192,7 @@ Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.
 - **Sound and motion never leak secrets.** Every effect during a round is driven only by public information (the round
   number, whether a round is pending, the public wake result) or your own action. Only the peek card reacts to your
   private mood, visually and on your screen only. Animations respect `prefers-reduced-motion`.
-- **Art:** the sprites in `design/` were made for this project.
+- **Art:** the sprites are cut from the project's own design sheets in `design/` by `scripts/cut-sprites.py`.
 - **`coi-serviceworker`** v0.1.7 by Guido Zuidhof (MIT), vendored in `frontend/public/`.
 
 ## License
