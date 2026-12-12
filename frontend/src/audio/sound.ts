@@ -279,20 +279,33 @@ class SoundEngine {
 
   // ------------------------------------------------------------------ one-shots
 
-  /** One clink per coin you grabbed. */
-  coins(count: number) {
+  /**
+   * The grab: one short scoop-and-jingle, identical for every amount. Anyone who can hear your speakers or see your
+   * screen must not learn how many coins you took.
+   */
+  grab() {
     if (!this.ready) return;
-    this.log(`coins:${count}`);
-    const t = this.ctx!.currentTime;
+    this.log("grab");
+    this.jingleOf(3, this.ctx!.currentTime + 0.05);
+  }
+
+  /** A fixed little cluster of clinks, used by the grab and the win jingle. */
+  private jingleOf(count: number, t: number) {
+    // Fixed pitches and spacing (no randomness), so every grab sounds exactly the same.
+    const pitches = [2450, 2780, 2600];
     for (let i = 0; i < count; i++) {
-      const s = t + 0.08 + i * 0.11 + Math.random() * 0.02;
-      const f = 2300 + Math.random() * 500;
-      const out = this.env(s, 0.002, 0.01, 0.28, 0.1, true);
-      this.tone({ type: "triangle", freq: f, start: s, dur: 0.3, out });
-      this.tone({ type: "sine", freq: f * 1.52, start: s, dur: 0.22, out });
-      const tick = this.env(s, 0.001, 0, 0.03, 0.08);
-      this.noise(s, 0.04, this.filter("highpass", 5000, 0.7, tick));
+      const s = t + i * 0.07;
+      const f = pitches[i % pitches.length];
+      const out = this.env(s, 0.002, 0.01, 0.24, 0.09, true);
+      this.tone({ type: "triangle", freq: f, start: s, dur: 0.26, out });
+      this.tone({ type: "sine", freq: f * 1.52, start: s, dur: 0.2, out });
     }
+    // The scoop: a short swish under the clinks.
+    const swish = this.env(t, 0.02, 0.03, 0.1, 0.06);
+    const bp = this.filter("bandpass", 1800, 1.2, swish);
+    bp.frequency.setValueAtTime(900, t);
+    bp.frequency.exponentialRampToValueAtTime(3000, t + 0.15);
+    this.noise(t, 0.18, bp);
   }
 
   footsteps() {
@@ -361,7 +374,7 @@ class SoundEngine {
       const out = this.env(s, 0.01, 0.06, 0.32, 0.1, true);
       this.tone({ type: "triangle", freq: f, start: s, dur: 0.4, out });
     });
-    this.coins(4);
+    this.jingleOf(3, this.ctx!.currentTime + 0.5);
   }
 
   sting() {

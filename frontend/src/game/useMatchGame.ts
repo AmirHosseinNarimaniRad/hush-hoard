@@ -3,7 +3,7 @@ import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { useAccount } from "wagmi";
-import { walletErrorMessage } from "../wallet";
+import { useWallet, walletErrorMessage } from "../wallet";
 import { SESSION_ID } from "../config";
 import { usePreparedGrabs } from "./preparedGrabs";
 import {
@@ -92,9 +92,13 @@ export function useMatchGame(id: bigint) {
   const queuedRef = useRef<Move | null>(null);
   const busy = useRef(new Set<string>());
   const grabs = usePreparedGrabs(address);
-  /** Quick play signs without popups, so this tab may record proofs that other players' moves produced. */
+  const wallet = useWallet();
+  /** MetaMask mode with a funded helper: proofs are sent from the helper, without a popup. */
+  const relay = useRef(false);
+  relay.current = !wallet.isSession && wallet.helperReady;
+  /** Proofs can be recorded without a popup: Quick play, or MetaMask with a funded helper. */
   const autoSign = useRef(false);
-  autoSign.current = connector?.id === SESSION_ID;
+  autoSign.current = connector?.id === SESSION_ID || relay.current;
   /** Set when this tab drove the match into the reveal, so the result is recorded without a click. */
   const autoReveal = useRef(false);
 
@@ -125,8 +129,12 @@ export function useMatchGame(id: bigint) {
     busy.current.add("finalizeMatch");
     putFinal({ ...f, submit: "sending", error: undefined });
     try {
-      const receipt = await sendTx("finalizeMatch", [id, f.values, f.proof], address, (hash) =>
-        putFinal({ ...f, submit: "confirming", txHash: hash }),
+      const receipt = await sendTx(
+        "finalizeMatch",
+        [id, f.values, f.proof],
+        address,
+        (hash) => putFinal({ ...f, submit: "confirming", txHash: hash }),
+        relay.current,
       );
       putFinal({ ...f, submit: "done", txHash: receipt.transactionHash });
       await refresh();
@@ -149,8 +157,8 @@ export function useMatchGame(id: bigint) {
         setNotice(null);
         const values = handles.map((h) => Number(clearOf(res.clearValues, h) as bigint));
         putFinal({ values, proof: res.decryptionProof, submit: "idle" });
-        // After a page refresh, wait for a click instead of opening the wallet unprompted.
-        if (auto || autoReveal.current) await submitFinalMatch();
+        // After a page refresh, wait for a click instead of opening the wallet unprompted (unless nothing pops up).
+        if (auto || autoReveal.current || autoSign.current) await submitFinalMatch();
       } catch (error) {
         setNotice(`Could not open the vault: ${friendly(error)}`);
       } finally {
@@ -171,8 +179,12 @@ export function useMatchGame(id: bigint) {
     putResult({ ...r, submit: "sending", error: undefined });
     let ok = false;
     try {
-      const receipt = await sendTx("finalizeRound", [id, r.woke, r.proof], address, (hash) =>
-        putResult({ ...r, submit: "confirming", txHash: hash }),
+      const receipt = await sendTx(
+        "finalizeRound",
+        [id, r.woke, r.proof],
+        address,
+        (hash) => putResult({ ...r, submit: "confirming", txHash: hash }),
+        relay.current,
       );
       putResult({ ...r, submit: "done", txHash: receipt.transactionHash });
       ok = true;
@@ -277,7 +289,7 @@ export function useMatchGame(id: bigint) {
     busy.current.add("force");
     setNotice(null);
     try {
-      const receipt = await sendTx("forceResolve", [id], address);
+      const receipt = await sendTx("forceResolve", [id], address, undefined, relay.current);
       const pending = eventsOf(receipt).find((e) => e.eventName === "RoundPending");
       await refresh();
       if (pending && pending.eventName === "RoundPending") {

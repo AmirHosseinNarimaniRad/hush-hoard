@@ -51,20 +51,20 @@ export function Landing({ onQuickPlay, onPlaySolo, onPlayFriends, busy }: Props)
         </div>
 
         <div className="cta">
-          <button className="btn btn-primary" onClick={onQuickPlay} disabled={busy}>
+          <button className="btn btn-primary btn-big" onClick={onQuickPlay} disabled={busy}>
             Quick play
           </button>
-          <button className="btn btn-secondary" onClick={onPlaySolo} disabled={busy}>
-            Play solo with MetaMask
-          </button>
-          <button className="btn" onClick={onPlayFriends} disabled={busy}>
+          <button className="btn btn-secondary" onClick={onPlayFriends} disabled={busy}>
             Play with friends
           </button>
         </div>
         <p className="cta-note">
-          Free on the Sepolia test network. <strong>Quick play</strong> uses a throwaway wallet kept in this browser: fund it once
-          from MetaMask, then play with no popups. Test ETH only.
+          Free on the Sepolia test network. <strong>Quick play</strong> makes a throwaway wallet in this browser: one
+          MetaMask confirmation to fund it with a little test ETH, then no popups for the whole match.
         </p>
+        <button className="link-button cta-alt" onClick={onPlaySolo} disabled={busy}>
+          or play with MetaMask instead (a popup for every move)
+        </button>
       </section>
 
       <section className="rules" aria-labelledby="rules-title">

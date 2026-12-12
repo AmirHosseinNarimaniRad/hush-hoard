@@ -34,11 +34,12 @@ export function Lair({ game }: { game: Game }) {
   const lairRef = useRef<HTMLElement>(null);
   const fx = useLairFx(game, lairRef);
 
-  /** Your own move: its sound and coins are yours to know, so they may react to it. */
+  /** Your own move: which kind of move it was may show and sound; how many coins you grabbed never does. */
   function play(move: Move) {
     if (move.kind === "grab") {
-      sound.coins(move.amount);
-      flyCoins(hoardRef.current, bagRef.current, move.amount);
+      // Same sound and animation for 1 to 5 coins: the amount stays secret even from onlookers.
+      sound.grab();
+      flyCoins(hoardRef.current, bagRef.current);
     } else if (move.kind === "peek") sound.pageFlip();
     else sound.footsteps();
     game.act(move);
@@ -135,7 +136,7 @@ export function Lair({ game }: { game: Game }) {
         <ProofStatus
           result={result}
           queued={queued}
-          isSession={wallet.isSession}
+          isSession={wallet.isSession || wallet.helperReady}
           onRetry={game.retryRound}
           onCancelQueued={game.cancelQueued}
         />

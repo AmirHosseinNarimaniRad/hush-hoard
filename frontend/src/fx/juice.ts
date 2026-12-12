@@ -11,8 +11,14 @@ function center(el: Element): { x: number; y: number } {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-/** Coins arc from the hoard into your bag, one per coin you grabbed. */
-export function flyCoins(from: Element | null, to: Element | null, count: number) {
+/**
+ * Coins arc from the hoard into your bag. Always the same number, whatever you grabbed: someone looking at your
+ * screen must not be able to count your grab.
+ */
+export const FLYING_COINS = 3;
+
+export function flyCoins(from: Element | null, to: Element | null) {
+  const count = FLYING_COINS;
   if (!from || !to || prefersReducedMotion()) return;
   const a = center(from);
   const b = center(to);
@@ -26,8 +32,8 @@ export function flyCoins(from: Element | null, to: Element | null, count: number
     document.body.appendChild(coin);
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const lift = -120 - Math.random() * 60;
-    const jitter = (Math.random() - 0.5) * 60;
+    const lift = -130 - i * 20;
+    const jitter = (i - 1) * 24;
     const anim = coin.animate(
       [
         { transform: "translate(-50%, -50%) scale(0.6) rotate(0deg)", opacity: 0 },

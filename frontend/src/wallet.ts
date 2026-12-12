@@ -3,7 +3,7 @@ import { createElement, useState, type ReactNode } from "react";
 import { formatEther, UserRejectedRequestError, type Hex } from "viem";
 import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { CHAIN, METAMASK_ID, SESSION_ID } from "./config";
-import { SESSION_MIN_WEI, fundFromMetaMask, returnLeftover, sessionFunder } from "./session";
+import { SESSION_MIN_WEI, fundFromMetaMask, returnLeftover, sessionAddress, sessionFunder } from "./session";
 import { WalletContext, useWalletContext } from "./walletContext";
 
 export type WalletKind = "metamask" | "session";
@@ -43,6 +43,13 @@ function useWalletState() {
     address: account.address,
     chainId: CHAIN.id,
     query: { enabled: Boolean(account.address), refetchInterval: 15_000 },
+  });
+  // In MetaMask mode, the browser's session wallet can act as a "helper" that records proofs without popups.
+  const helperAddress = account.status === "connected" && account.connector?.id !== SESSION_ID ? sessionAddress() : null;
+  const helperBalance = useBalance({
+    address: helperAddress ?? undefined,
+    chainId: CHAIN.id,
+    query: { enabled: Boolean(helperAddress), refetchInterval: 30_000 },
   });
   const [funding, setFunding] = useState<"idle" | "wallet" | "block">("idle");
   const [returning, setReturning] = useState(false);
@@ -101,7 +108,7 @@ function useWalletState() {
     setFunding("wallet");
     try {
       await fundFromMetaMask(undefined, () => setFunding("block"));
-      await balance.refetch();
+      await Promise.all([balance.refetch(), helperBalance.refetch()]);
     } catch (e) {
       setSessionError(e);
     } finally {
@@ -116,7 +123,7 @@ function useWalletState() {
     try {
       const r = await returnLeftover();
       setNotice(`Returned ${Number(formatEther(r.value)).toFixed(5)} ETH to ${shortAddress(r.to)}.`);
-      await balance.refetch();
+      await Promise.all([balance.refetch(), helperBalance.refetch()]);
     } catch (e) {
       setSessionError(e);
     } finally {
@@ -146,6 +153,9 @@ function useWalletState() {
     funding,
     returning,
     funder: sessionFunder(),
+    /** MetaMask mode: a funded session wallet in this browser records round and match proofs. */
+    helperReady: !!helperAddress && (helperBalance.data?.value ?? 0n) >= SESSION_MIN_WEI,
+    helperBalanceWei: helperAddress ? helperBalance.data?.value : undefined,
     connect,
     switchToSepolia,
     ensureReady,

@@ -1642,3 +1642,13 @@ img {
     transition: none;
   }
 }
+
+/* Quick play is the main path; MetaMask is a quiet alternative. */
+.btn-big {
+  font-size: 1.25rem;
+  padding: 16px 40px;
+}
+.cta-alt {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}

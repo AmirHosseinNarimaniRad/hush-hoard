@@ -78,7 +78,7 @@ export default function App() {
           busy={wallet.isConnecting || wallet.isSwitching}
           onQuickPlay={() => go({ name: "solo" }, "session")}
           onPlaySolo={() => go({ name: "solo" }, "metamask")}
-          onPlayFriends={() => navigate({ name: "friends" })}
+          onPlayFriends={() => go({ name: "friends" }, wallet.isConnected ? undefined : "session")}
         />
       )}
       {needsWallet && !ready && (
@@ -102,22 +102,23 @@ export default function App() {
               Switch to Sepolia
             </button>
           ) : (
-            <div className="cta">
+            <>
               <button
-                className="btn btn-primary"
+                className="btn btn-primary btn-big"
                 onClick={() => wallet.ensureReady("session")}
                 disabled={wallet.isConnecting}
               >
-                Quick play wallet
+                Quick play
               </button>
+              <p className="hint">One MetaMask confirmation to fund a throwaway wallet, then no popups.</p>
               <button
-                className="btn btn-secondary"
+                className="link-button cta-alt"
                 onClick={() => wallet.ensureReady("metamask")}
                 disabled={wallet.isConnecting}
               >
-                MetaMask
+                or use MetaMask instead
               </button>
-            </div>
+            </>
           )}
         </main>
       )}

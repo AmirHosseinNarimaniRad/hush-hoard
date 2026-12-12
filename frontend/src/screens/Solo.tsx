@@ -79,7 +79,9 @@ export function SoloHome({ onOpen }: { onOpen: (id: bigint) => void }) {
           ? wallet.isLowBalance
             ? "Fund the Quick play wallet above to start."
             : "Quick play signs for you: no wallet popups. Sepolia test ETH only."
-          : "MetaMask asks to confirm each move and each round's proof. Sepolia test ETH only."}
+          : wallet.helperReady
+            ? "MetaMask asks to confirm each move; your helper wallet records the proofs. Sepolia test ETH only."
+            : "MetaMask asks to confirm each move and each round's proof. Fund a helper above to halve that."}
       </p>
       {error && (
         <p className="private-error" role="alert">

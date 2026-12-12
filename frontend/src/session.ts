@@ -46,6 +46,18 @@ function account(create: boolean): PrivateKeyAccount | null {
   return key ? privateKeyToAccount(key) : null;
 }
 
+/** The session key's account, if one exists in this browser. */
+export function sessionAccount(): PrivateKeyAccount | null {
+  return account(false);
+}
+
+/** A wallet client that signs locally with the session key. */
+export function sessionWalletClient() {
+  const acct = account(false);
+  if (!acct) throw new Error("No session wallet in this browser.");
+  return createWalletClient({ account: acct, chain: sepolia, transport: http(RPC_URL) });
+}
+
 export function sessionAddress(): Hex | null {
   return account(false)?.address ?? null;
 }
@@ -147,8 +159,8 @@ function metamask(): Injected {
  * the game itself stays connected to the session wallet.
  */
 export async function fundFromMetaMask(amountEth = SESSION_FUND_ETH, onSent?: (hash: Hex) => void): Promise<void> {
-  const to = sessionAddress();
-  if (!to) throw new Error("Session wallet not created");
+  // In MetaMask mode the session wallet is a "helper" that may not exist yet: create it here.
+  const to = account(true)!.address;
   const eth = metamask();
   const [from] = (await eth.request({ method: "eth_requestAccounts" })) as Hex[];
   const chainId = (await eth.request({ method: "eth_chainId" })) as string;

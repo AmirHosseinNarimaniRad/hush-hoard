@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatEther } from "viem";
 import { FAUCET_URL } from "../config";
 import { SESSION_FUND_ETH } from "../session";
 import { hasInjectedWallet, useWallet, walletErrorMessage } from "../wallet";
@@ -26,6 +27,7 @@ export function WalletBanners() {
           </a>
         </div>
       )}
+      {wallet.isConnected && !wallet.isSession && !wallet.isWrongNetwork && <HelperBanner />}
       {wallet.notice && (
         <div className="banner banner-info">
           <span>{wallet.notice}</span>
@@ -77,6 +79,36 @@ function SessionFunding() {
           Faucet
         </a>
       </div>
+    </div>
+  );
+}
+
+/** MetaMask mode: fund the browser's session wallet once and it records every round's proof, so only moves pop up. */
+function HelperBanner() {
+  const wallet = useWallet();
+  const busy = wallet.funding !== "idle";
+  const bal = wallet.helperBalanceWei;
+  if (wallet.helperReady)
+    return (
+      <div className="banner banner-info helper-banner">
+        <span>
+          Your helper wallet records round proofs, so MetaMask only asks for your moves (
+          {Number(formatEther(bal ?? 0n)).toFixed(4)} ETH left).
+        </span>
+        <button className="link-button" onClick={() => wallet.returnSessionEth()} disabled={wallet.returning}>
+          {wallet.returning ? "Returning…" : "Return helper ETH"}
+        </button>
+      </div>
+    );
+  return (
+    <div className="banner banner-info helper-banner">
+      <span>
+        <strong>Half the popups:</strong> fund a helper wallet in this browser once ({SESSION_FUND_ETH} test ETH, one
+        confirmation). It records each round's proof, so MetaMask only asks for your moves.
+      </span>
+      <button className="btn btn-small btn-primary" onClick={() => wallet.fundSession()} disabled={busy}>
+        {wallet.funding === "wallet" ? "Confirm in MetaMask…" : wallet.funding === "block" ? "Arriving…" : "Fund helper"}
+      </button>
     </div>
   );
 }

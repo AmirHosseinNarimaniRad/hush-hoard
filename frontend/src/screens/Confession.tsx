@@ -163,7 +163,7 @@ function FinalizeStatus({ game, settled }: { game: Game; settled: boolean }) {
   if (!f) return null;
   const text =
     f.submit === "sending"
-      ? wallet.isSession
+      ? wallet.isSession || wallet.helperReady
         ? "Recording the result on-chain…"
         : "Recording the result on-chain: confirm in your wallet."
       : f.submit === "confirming"

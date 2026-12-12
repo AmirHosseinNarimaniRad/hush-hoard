@@ -2,6 +2,7 @@ import type { ZamaSDK } from "@zama-fhe/sdk";
 import { BaseError, ContractFunctionRevertedError, parseEventLogs, type Hex, type TransactionReceipt } from "viem";
 import { readContract, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { CHAIN, HUSH_HOARD_ADDRESS, wagmiConfig } from "../config";
+import { sessionAccount, sessionWalletClient } from "../session";
 import { hushHoardAbi } from "../contract/abi";
 
 export const Phase = { Lobby: 0, Acting: 1, AwaitingRound: 2, AwaitingFinal: 3, Finished: 4 } as const;
@@ -126,7 +127,14 @@ export async function sendTx(
   args: readonly unknown[],
   account: Hex,
   onSent?: (hash: Hex) => void,
+  /**
+   * Send from the browser's funded session wallet instead of the connected wallet. Used in MetaMask mode for the
+   * permissionless proof submissions (finalizeRound, finalizeMatch, forceResolve), so they need no popup.
+   */
+  relay = false,
 ): Promise<TransactionReceipt> {
+  const helper = relay ? sessionAccount() : null;
+  if (helper) account = helper.address;
   let hash: Hex;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -138,7 +146,9 @@ export async function sendTx(
         // The function name is dynamic, so the generic overloads cannot be resolved statically.
       } as never);
       // The wallet estimates gas again before signing; that can also hit a lagging node.
-      hash = await writeContract(wagmiConfig, request as never);
+      hash = helper
+        ? await sessionWalletClient().writeContract({ ...(request as object), account: helper } as never)
+        : await writeContract(wagmiConfig, request as never);
       break;
     } catch (error) {
       // The public RPC is load-balanced: right after a block, another node may still be one

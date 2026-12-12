@@ -75,12 +75,22 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     licences to track, so no Kenney packs were needed. The audio context starts on the first click or key press; master
     volume is 0.32; the mute state is stored in `localStorage` (`hush-hoard.muted.v1`), and muting also stops the loops.
     Loops are reference-counted, so only the Lair runs the ambience and snore.
-21. **What drives each effect** (all public, or your own action): clinks and flying coins = your own grab amount (one
-    per coin, as asked; note that people who can hear your speakers can count them); page flip / footsteps = your move;
-    heartbeat, half-open eye and dimming = the round is publicly pending ("the dragon listens"), with heartbeat tempo
-    from the round number; Zzz and snore stop, roar, shake and red flash = the public wake result; sigh = a public quiet
-    result; jingle + confetti or sting = the end-of-match reveal. The peek card animates by your private mood, visually
-    only: no mood sound, since a sound could be overheard. The eye now half-opens only while listening, not while your
-    move is being sealed.
+21. **What drives each effect** (all public, or your own action): the grab sound and the flying coins are the same for
+    every amount (one fixed scoop-and-jingle with fixed pitches, always 3 coins flying), so neither someone hearing your
+    speakers nor someone watching your screen can count your grab (this replaced "one clink per coin"); page flip /
+    footsteps = your move; heartbeat, half-open eye and dimming = the round is publicly pending ("the dragon listens"),
+    with heartbeat tempo from the round number; Zzz and snore stop, roar, shake and red flash = the public wake result;
+    sigh = a public quiet result; jingle + confetti or sting = the end-of-match reveal. The peek card animates by your
+    private mood, visually only: no mood sound, since a sound could be overheard. The eye half-opens only while
+    listening, not while your move is being sealed. Still visible to an onlooker: your own bag total, once you choose to
+    show it.
 22. **Reduced motion:** flying coins, confetti and the shake are skipped; Zzz are static; the wake flash is a static red
     tint for 1.4 s; dimming has no transition.
+23. **Quick play is the default path.** Landing: a big "Quick play" button, "Play with friends" (which also uses Quick
+    play when no wallet is connected), and MetaMask demoted to a small "or play with MetaMask instead" link. Same on the
+    connect screen of a match or invite link.
+24. **Helper wallet in MetaMask mode.** `finalizeRound`, `finalizeMatch` and `forceResolve` are permissionless, so in
+    MetaMask mode a funded session wallet in this browser (the "helper", funded once from MetaMask through the same
+    funding flow) sends them; MetaMask then only asks for the moves. `sendTx(..., relay)` simulates and signs with the
+    session key; without a funded helper (below 0.002 ETH) it falls back to MetaMask. With a helper, proofs recovered
+    after a refresh are also recorded without a click. "Return helper ETH" sends the rest back to the funder.
