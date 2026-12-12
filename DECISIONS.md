@@ -48,9 +48,15 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
     `sendTx` now retries simulate+send (never after broadcast) for up to ~12 s, and also recognises the raw selector
     `0x05fb5e1b`.
 
-15. **"8 quiet rounds" mock test searches for a quiet history** instead of changing the contract.
-    Ghosts are random, so the test snapshots before each round and replays a round (after mining
-    blocks, which changes the mock's seed) when it would wake the dragon, restarting the match if a
-    round has no quiet outcome. After a rollback it mines past the old head, because the mock
-    coprocessor reads events from its last processed block. It exercises the largest reveal (25
-    values); `finalizeMatch` costs ~383k gas on the mock. Stable over 5 consecutive full-suite runs.
+15. **"8 quiet rounds" mock test searches for a quiet history** instead of changing the contract. Ghosts are random, so
+    the test snapshots before each round and replays a round (after mining blocks, which changes the mock's seed) when
+    it would wake the dragon, restarting the match if a round has no quiet outcome. After a rollback it mines past the
+    old head, because the mock coprocessor reads events from its last processed block. It exercises the largest reveal
+    (25 values); `finalizeMatch` costs ~383k gas on the mock. Stable over 5 consecutive full-suite runs.
+
+16. **Source verification is left to the owner.** Etherscan needs an API key (`npx hardhat vars set ETHERSCAN_API_KEY`,
+    then `npx hardhat verify --network sepolia 0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816 180`). Sourcify answers 403
+    from this network, and a Blockscout submission was accepted but never completed. Sourcify is enabled in
+    `hardhat.config.ts` so the same command also tries it. The README links the source in the repo meanwhile.
+17. **README numbers are measured, not estimated:** gas figures come from the mock test logs and the Sepolia deployment
+    receipt; timings from the live site.

@@ -1,110 +1,185 @@
-# FHEVM Hardhat Template
+# Hush Hoard
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+**A push-your-luck heist on the Zama Protocol: you don't know when the dragon wakes, and you don't even know how much
+noise your friends are making.**
 
-## Quick Start
+- **Play:** https://amirhosseinnarimanirad.github.io/hush-hoard/ (Sepolia testnet, free test ETH)
+- **Contract:**
+  [`0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816`](https://sepolia.etherscan.io/address/0xA1B57EFEFD3B340E487bF6A3ae7C3bfCf3459816)
+  on Sepolia ([source](contracts/HushHoard.sol))
+- **Built with:** FHEVM Solidity library 0.11, Zama relayer and KMS on Sepolia, `@zama-fhe/sdk` 3.9, React, wagmi, viem
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+> **Unaudited, testnet only.** This is a hackathon entry. Do not use real funds or reuse this code in production.
 
-### Prerequisites
+![Screens](design/02-screens.png)
 
-- **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
+## The game
 
-### Installation
+Thieves creep into the lair of a sleeping dragon. Every coin taken makes noise. The dragon has a secret wake threshold,
+and when the total noise reaches it, everyone still inside loses their whole bag.
 
-1. **Install dependencies**
+- **Solo:** you against two ghost thieves played by the contract. **Multiplayer:** 2 to 4 players.
+- At the start the contract draws an encrypted threshold: `T = 8 × seats + random(0..31)` (ghosts count as seats).
+- Each round (at most 8), every player still inside picks one action:
 
-   ```bash
-   npm install
-   ```
+| Action   | Effect                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| **Grab** | Take 1 to 5 coins. Each coin adds one unit of noise.                                                       |
+| **Peek** | Once per match: take nothing and learn the dragon's mood (calm, stirring, about to wake) after this round. |
+| **Flee** | Leave with your bag. You are safe from now on.                                                             |
 
-2. **Set up environment variables**
+- When everyone has acted, the round resolves. If `noise ≥ T`, the dragon wakes and everyone still inside loses
+  everything.
+- The match ends when the dragon wakes, when no player is left inside, or after round 8 (those inside then escape).
+- **The confession:** at the end, the threshold and every grab, ghosts included, are revealed round by round. The
+  largest bag among those who escaped wins; ties share the win. If nobody escaped, the dragon wins.
+- Ghosts grab `random(1..8)` coins each round and each round have a 1 in 8 chance of sneaking out, also in secret.
+  `npm run simulate` plays 200,000 games per strategy: the best fixed strategy wins under 40%, and every greedy line
+  carries real risk.
 
-   ```bash
-   npx hardhat vars set MNEMONIC
+## What is public and what is secret
 
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
+| Information                        | During the match            | At the end          | Who can read it early           |
+| ---------------------------------- | --------------------------- | ------------------- | ------------------------------- |
+| Wake threshold `T`                 | Encrypted                   | Revealed with proof | Nobody, not even the deployer   |
+| How many coins a player grabbed    | Encrypted                   | Revealed with proof | Nobody                          |
+| Your own bag                       | Encrypted                   | Revealed with proof | Only you (ACL + EIP-712 permit) |
+| Peek result (mood)                 | Encrypted                   | Stays private       | Only the player who peeked      |
+| Ghost grabs, whether a ghost left  | Encrypted                   | Revealed with proof | Nobody                          |
+| Total noise                        | Encrypted                   | Recomputable        | Nobody                          |
+| Which action each player chose     | Public (grab / peek / flee) | Public              | Everyone                        |
+| Whether the dragon woke this round | Public, one bit, KMS-signed | Public              | Everyone                        |
 
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
+**Why this needs FHE.** The contract compares a secret running total against a secret threshold every round, without
+anyone ever holding either value. Commit-reveal cannot do this: nobody can compute on committed values between rounds,
+and someone would have to know the threshold. Encrypted grabs also make the multiplayer game social: you cannot see how
+greedy your friends are being, only that they grabbed.
 
-3. **Compile and test**
+## How fairness is verified
 
-   ```bash
-   npm run compile
-   npm run test
-   ```
+1. **Nobody chooses the threshold.** It is drawn inside the contract with `FHE.randEuint8` when the match starts and
+   stays encrypted. The deployer, validators and explorers only ever see a ciphertext handle.
+2. **Moves cannot cheat.** A grab is an encrypted input with a zero-knowledge input proof, bound to the player and the
+   contract. The contract clamps it to 1..5 under encryption (`FHE.min` / `FHE.max`), so even a crafted ciphertext
+   cannot add 0 or 255 coins.
+3. **Each round's result is proven.** The contract computes `woke = noise ≥ T` under FHE and marks only that bit as
+   publicly decryptable. Anyone may fetch it from the Zama relayer and submit it with `finalizeRound`; the contract
+   accepts it only if `FHE.checkSignatures` validates the KMS signatures for exactly that handle. Forged, reordered and
+   replayed proofs are rejected (see `test/HushHoard.ts`, "decryption proofs").
+4. **The ending is proven and settled on-chain.** When the match ends, the threshold and every recorded grab become
+   publicly decryptable. `finalizeMatch` checks one KMS proof over all values in a fixed order, then the contract itself
+   computes bags, escapes and winners from them.
+5. **Anyone can replay it.** With the revealed values, the running noise per round must cross the threshold exactly in
+   the round the dragon publicly woke, and never before. The Confession screen shows this table, and the tests assert it
+   for full solo matches, including 8 quiet rounds with the largest reveal (25 values).
 
-4. **Deploy to local network**
+Trust assumptions: the Zama coprocessors and threshold KMS on Sepolia (decryption needs a threshold of KMS signers), and
+the FHEVM on-chain random generator for the threshold and ghosts (not a VRF).
 
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
+## Architecture
 
-5. **Deploy to Sepolia Testnet**
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (React + wagmi + @zama-fhe/sdk)"]
+    UI["Lair / Confession UI"]
+    W["Wallet: MetaMask or Quick play session key"]
+    SDK["Zama SDK: encrypt in a worker, decrypt"]
+  end
+  subgraph Sepolia
+    C["HushHoard.sol: FHE.add / ge / select / randEuint8 / checkSignatures"]
+    CP["FHEVM coprocessors"]
+  end
+  R["Zama relayer + KMS"]
 
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
-
-6. **Test on Sepolia Testnet**
-
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
-
-## 📁 Project Structure
-
+  UI -->|"grab amount"| SDK
+  SDK -->|"ciphertext + input proof"| R
+  UI -->|"grab / peek / flee tx"| W --> C
+  C <-->|"FHE operations on handles"| CP
+  C -->|"RoundPending: woke handle is public"| UI
+  UI -->|"publicDecrypt(woke)"| R
+  R -->|"clear bit + KMS signatures"| UI
+  UI -->|"finalizeRound(woke, proof)"| W
+  UI -->|"userDecrypt(bag) with EIP-712 permit"| R
 ```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
+
+- **Contract** ([`contracts/HushHoard.sol`](contracts/HushHoard.sol)): match lifecycle, encrypted state, ghosts, round
+  resolution, mood for peeks, the final reveal and settlement. `forceResolve` lets anyone push a round forward after the
+  turn timeout (180 s) by treating idle players as fled.
+- **Frontend** ([`frontend/`](frontend)): Vite + React + TypeScript, deployed to GitHub Pages by
+  [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+  - Shows each round's result as soon as the KMS answers (the result is proof-backed), records `finalizeRound` in the
+    background and queues your next move behind it.
+  - Encrypts the selected grab speculatively while you decide, and enables multi-threaded encryption on GitHub Pages
+    with a COOP/COEP service worker. A move typically shows its result 12 to 25 s after the click, mostly block time.
+  - **Quick play:** a throwaway session wallet in your browser, funded once from MetaMask (one confirmation), then no
+    popups. "Return leftover ETH" sends the rest back. **Play with MetaMask** works too (two confirmations per round).
+  - Recovers any match from chain state after a refresh (`#/solo/<id>` in the URL).
+
+## Run it
+
+Requirements: Node 20+.
+
+```bash
+# Contract
+npm install
+npm run compile
+npm test                 # 29 tests on the FHEVM mock
+npm run simulate         # solo balance simulation
+
+# Frontend (uses the deployed Sepolia contract by default)
+cd frontend
+npm install
+npm run dev              # http://localhost:5173
 ```
 
-## 📜 Available Scripts
+Deploy your own copy to Sepolia (use a fresh test-only wallet):
 
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
+```bash
+npx hardhat vars set MNEMONIC
+npx hardhat vars set INFURA_API_KEY
+npm run deploy:sepolia                                  # TURN_TIMEOUT=180 by default
+npx hardhat test --network sepolia test/HushHoardSepolia.ts   # end-to-end on Sepolia, with latency logs
+```
 
-## 📚 Documentation
+Then set `VITE_HUSH_HOARD_ADDRESS` in `frontend/.env.local` (see `frontend/.env.example`).
 
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
+## Repository layout
 
-## 📄 License
+| Path                       | What                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `contracts/HushHoard.sol`  | The game contract                                                            |
+| `test/HushHoard.ts`        | Mock tests: rules, clamping, ACL, forged proofs, timeouts, full solo matches |
+| `test/HushHoardSepolia.ts` | Sepolia end-to-end tests                                                     |
+| `scripts/simulate-solo.ts` | Strategy simulation used to balance the ghosts                               |
+| `frontend/`                | The web app                                                                  |
+| `design/`                  | Character sheets, screen mockups and UI kit                                  |
+| `DECISIONS.md`             | Engineering decisions and measurements                                       |
 
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
+## Measured
 
-## 🆘 Support
+| Step                                                           | Time / cost                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------- |
+| Public decryption of a round result (Sepolia KMS)              | about 3.5 s                                                   |
+| Encrypting a grab in the browser                               | ~6 s single-threaded, ~3.5 s with threads, ~0 s when prepared |
+| Click to verified round result on Sepolia                      | 12 to 25 s, mostly waiting for the block                      |
+| Gas, heaviest move (the one that resolves a solo round, mock)  | ~0.87M                                                        |
+| Gas, `finalizeMatch` with the largest reveal (25 values, mock) | ~0.38M                                                        |
+| Gas, deploying the contract on Sepolia                         | 22.8M                                                         |
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+## Known limitations
 
----
+- **Testnet only and unaudited.** Sepolia FHEVM and relayer; no mainnet deployment.
+- **Each round needs a second transaction** (`finalizeRound`) to bring the KMS-signed result on-chain. Anyone can send
+  it, and the app does it automatically; with MetaMask that is a second confirmation per round.
+- **Quick play keeps its key in `localStorage`.** Anything that can run script on the page could read it. That is
+  acceptable for a few cents of test ETH, and the app says so.
+- **Waiting is real:** Sepolia blocks (12 s) plus decryption. The UI hides much of it by showing proof-backed results
+  early, but a match of 8 rounds still takes several minutes.
+- **Randomness** comes from the FHEVM on-chain generator, not a verifiable random function.
+- **The mood is coarse on purpose** (three levels) so a peek does not reveal the threshold.
+- The service worker that enables threaded encryption reloads the page once on first visit; add `?nocoi` to the URL to
+  turn it off.
 
-**Built with ❤️ by the Zama team**
+## License
+
+BSD-3-Clause-Clear, inherited from the Zama FHEVM Hardhat template. See [LICENSE](LICENSE).

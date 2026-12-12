@@ -21,6 +21,10 @@ const config: HardhatUserConfig = {
   namedAccounts: {
     deployer: 0,
   },
+  // Sourcify needs no API key, so the contract source can be verified without an Etherscan account.
+  sourcify: {
+    enabled: true,
+  },
   etherscan: {
     apiKey: {
       sepolia: vars.get("ETHERSCAN_API_KEY", ""),
