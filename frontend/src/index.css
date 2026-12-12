@@ -1,0 +1,557 @@
+:root {
+  /* Palette taken from design/02-screens.png and design/03-ui-kit.png */
+  --cave-0: #120e22;
+  --cave-1: #1c1633;
+  --cave-2: #2a2148;
+  --cave-3: #3a2d5e;
+  --ink: #2a150c; /* dark brown outline used across the kit */
+  --parchment: #f6e3bd;
+  --parchment-deep: #e8c994;
+  --parchment-text: #3b2414;
+  --cream: #fbeccb;
+  --muted: #c9bde6;
+  --gold: #f6b92e;
+  --gold-light: #ffd45c;
+  --gold-deep: #d48a0f;
+  --teal: #2fa6a0;
+  --teal-light: #5fd0c6;
+  --teal-deep: #1c706c;
+  --red: #d9402b;
+  --red-light: #f0664c;
+  --red-deep: #9c2618;
+  --dragon: #e0582a;
+  --ghost: #7fd6c9;
+  --ok: #6cc04a;
+  --bad: #e4573d;
+
+  --radius: 999px;
+  --panel-radius: 18px;
+  --outline: 3px solid var(--ink);
+
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--cream);
+  background: var(--cave-0);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, var(--cave-3), transparent 70%),
+    radial-gradient(ellipse 120% 70% at 50% 110%, var(--cave-2), transparent 70%),
+    var(--cave-0);
+}
+
+h1,
+h2,
+h3,
+.btn,
+.brand {
+  font-family: "Lilita One", ui-rounded, system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+a {
+  color: var(--gold-light);
+}
+
+img {
+  max-width: 100%;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ---------- Header ---------- */
+
+.topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: var(--cream);
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.wallet-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: var(--cave-2);
+  border: var(--outline);
+  border-radius: var(--radius);
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 0.9rem;
+  min-width: 0;
+}
+
+.wallet-address {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.wallet-balance {
+  color: var(--muted);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  flex: none;
+}
+.dot-ok {
+  background: var(--ok);
+}
+.dot-bad {
+  background: var(--bad);
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Buttons (glossy pills from the UI kit) ---------- */
+
+.btn {
+  --face: var(--parchment);
+  --face-light: var(--cream);
+  --face-deep: var(--parchment-deep);
+  --label: var(--parchment-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 28px;
+  border: var(--outline);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--face-light) 0%, var(--face) 45%, var(--face-deep) 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.12),
+    0 4px 0 var(--ink);
+  color: var(--label);
+  font-size: 1.25rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.06) saturate(1.05);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+    0 1px 0 var(--ink);
+}
+.btn:disabled {
+  filter: grayscale(0.5);
+  opacity: 0.7;
+  cursor: progress;
+}
+.btn:focus-visible,
+.link-button:focus-visible,
+.brand:focus-visible {
+  outline: 3px solid var(--gold-light);
+  outline-offset: 3px;
+}
+
+.btn-primary {
+  --face: var(--gold);
+  --face-light: var(--gold-light);
+  --face-deep: var(--gold-deep);
+  --label: var(--ink);
+}
+.btn-secondary {
+  --face: var(--teal);
+  --face-light: var(--teal-light);
+  --face-deep: var(--teal-deep);
+  --label: #fffaf0;
+  text-shadow: 0 2px 0 rgba(42, 21, 12, 0.55);
+}
+.btn-danger {
+  --face: var(--red);
+  --face-light: var(--red-light);
+  --face-deep: var(--red-deep);
+  --label: #fffaf0;
+  text-shadow: 0 2px 0 rgba(42, 21, 12, 0.55);
+}
+.btn-small {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 1rem;
+}
+
+/* ---------- Banners ---------- */
+
+.banners {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: var(--outline);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 3px 0 var(--ink);
+  font-weight: 600;
+}
+.banner-warn {
+  background: #7a4510;
+}
+.banner-info {
+  background: #1f5552;
+}
+.banner-error {
+  background: #7a2418;
+}
+
+/* ---------- Landing ---------- */
+
+.landing {
+  flex: 1;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate; /* keep the backdrop above the body background */
+  text-align: center;
+  padding: 8px 0 8px;
+}
+
+/* Cave backdrop from the UI kit, tinted purple to match the screen mockups. */
+.hero-backdrop {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -80px;
+  width: 100vw;
+  height: calc(100% + 40px);
+  transform: translateX(-50%);
+  background:
+    linear-gradient(180deg, rgba(18, 14, 34, 0.35) 0%, rgba(42, 33, 72, 0.1) 40%, rgba(18, 14, 34, 0.6) 80%, var(--cave-0) 98%),
+    radial-gradient(ellipse 70% 60% at 50% 55%, transparent 40%, rgba(28, 22, 51, 0.6) 100%),
+    url("/sprites/cave.webp") center 35% / cover no-repeat;
+  filter: hue-rotate(-48deg) saturate(0.95) brightness(0.68);
+  pointer-events: none;
+}
+
+.eyebrow {
+  margin: 8px 0 6px;
+  color: var(--ghost);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Title on a wooden sign, flanked by coins, as in 02-screens. */
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 18px);
+  margin: 0;
+}
+
+.logo-sign {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px clamp(18px, 4vw, 34px) 12px;
+  background: linear-gradient(180deg, #8a5a33, #6b4224 60%, #573418);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 220, 170, 0.25),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.25),
+    0 6px 0 var(--ink),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+  line-height: 0.9;
+}
+
+.logo-hush,
+.logo-hoard {
+  font-size: clamp(2.6rem, 9vw, 4.6rem);
+  color: var(--cream);
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 var(--ink);
+}
+.logo-hoard {
+  color: var(--gold-light);
+}
+
+.logo-coin {
+  width: clamp(36px, 7vw, 64px);
+  filter: drop-shadow(0 4px 0 var(--ink));
+}
+
+.tagline {
+  max-width: 34rem;
+  margin: 20px auto 0;
+  font-size: clamp(1rem, 2.6vw, 1.2rem);
+  line-height: 1.5;
+  color: var(--cream);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.hero-scene {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 760px;
+}
+
+.hero-dragon {
+  width: min(540px, 74%);
+  transform-origin: 50% 90%;
+  animation: breathe 4.5s ease-in-out infinite;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55));
+}
+
+.hero-thief {
+  width: min(150px, 20%);
+  margin-bottom: 2%;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5));
+}
+.hero-thief-left {
+  margin-right: -4%;
+}
+.hero-thief-right {
+  margin-left: -4%;
+  transform: scaleX(-1);
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.012, 1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-dragon {
+    animation: none;
+  }
+}
+
+.cta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.cta .btn {
+  min-width: 230px;
+  min-height: 60px;
+  font-size: 1.45rem;
+}
+
+.cta-note {
+  margin: 14px auto 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 30rem;
+}
+
+.rules {
+  margin: 44px 0 16px;
+}
+
+.rules h2 {
+  text-align: center;
+  font-size: 2rem;
+  margin: 0 0 18px;
+  color: var(--cream);
+  text-shadow: 0 3px 0 var(--ink);
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+/* Parchment panel from the UI kit. */
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 16px 20px;
+  background: radial-gradient(ellipse at 50% 40%, var(--cream), var(--parchment) 60%, var(--parchment-deep));
+  color: var(--parchment-text);
+  border: var(--outline);
+  border-radius: var(--panel-radius);
+  box-shadow:
+    inset 0 0 0 3px rgba(214, 170, 110, 0.45),
+    0 5px 0 var(--ink);
+}
+
+.step-sprite {
+  height: 84px;
+  width: 84px;
+  object-fit: contain;
+}
+
+.step h3 {
+  margin: 8px 0 6px;
+  font-size: 1.6rem;
+  color: var(--parchment-text);
+}
+
+.step p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold) 60%, var(--gold-deep));
+  color: var(--ink);
+  font-size: 1rem;
+  vertical-align: 3px;
+}
+
+.secret-note {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 22px auto 0;
+  max-width: 46rem;
+  padding: 14px 18px;
+  background: rgba(42, 33, 72, 0.7);
+  border: 2px dashed var(--teal-light);
+  border-radius: var(--panel-radius);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.secret-note img {
+  flex: none;
+}
+
+/* ---------- Placeholder screens ---------- */
+
+.placeholder {
+  flex: 1;
+  text-align: center;
+  padding: 60px 0;
+}
+.placeholder h2 {
+  font-size: 2rem;
+  margin: 0 0 8px;
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+  padding: 24px 0 28px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.footer p {
+  margin: 4px 0;
+}
+.contract-status a {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 720px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+  .step {
+    flex-direction: row;
+    text-align: left;
+    gap: 14px;
+  }
+  .step-sprite {
+    flex: none;
+    height: 64px;
+    width: 64px;
+  }
+  .step h3 {
+    margin-top: 0;
+  }
+  .wallet-balance {
+    display: none;
+  }
+  .cta .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand span {
+    display: none;
+  }
+}
