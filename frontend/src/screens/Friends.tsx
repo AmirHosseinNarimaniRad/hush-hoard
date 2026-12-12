@@ -136,6 +136,8 @@ export function MatchRoom({ id, onLeave }: { id: bigint; onLeave: () => void }) 
     );
   const { state } = game;
   if (state.match.phase === Phase.Lobby) return <Lobby state={state} />;
+  // The confession is public once the match is settled: anyone with the link can read it.
+  if (state.match.phase === Phase.Finished) return <Confession game={game} onPlayAgain={onLeave} />;
   if (!game.me)
     return (
       <main className="placeholder">
