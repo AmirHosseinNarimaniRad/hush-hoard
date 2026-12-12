@@ -28,6 +28,9 @@ contract HushHoard is ZamaEthereumConfig {
     uint8 public constant MAX_SEATS = 4;
     uint8 public constant MAX_ROUNDS = 8;
     uint8 public constant SOLO_GHOSTS = 2;
+    /// @notice A ghost still inside grabs 1 to GHOST_GRAB_RANGE coins each round (power of 2).
+    ///         Solo worst case noise: 5 * 8 + 2 * 8 * 8 = 168, within euint8.
+    uint8 public constant GHOST_GRAB_RANGE = 8;
     uint8 public constant MIN_GRAB = 1;
     uint8 public constant MAX_GRAB = 5;
     /// @notice Threshold = THRESHOLD_PER_SEAT * seats + random(0..THRESHOLD_SPREAD - 1).
@@ -446,7 +449,7 @@ contract HushHoard is ZamaEthereumConfig {
             ebool stays = FHE.ne(FHE.randEuint8(8), 0);
             g.ghostInside = FHE.and(g.ghostInside, stays);
             FHE.allowThis(g.ghostInside);
-            euint8 take = FHE.select(g.ghostInside, FHE.add(FHE.randEuint8(4), 1), zero);
+            euint8 take = FHE.select(g.ghostInside, FHE.add(FHE.randEuint8(GHOST_GRAB_RANGE), 1), zero);
             _addGrab(m, g, take);
         }
 

@@ -465,7 +465,7 @@ describe("HushHoard", function () {
       const id = await lastMatchId(contract);
       await time.increase(61);
       await contract.forceResolve(id);
-      expect(await resolveRound(contract, id)).to.eq(false); // ghosts make at most 8 noise vs 24+
+      expect(await resolveRound(contract, id)).to.eq(false); // ghosts make at most 16 noise vs 24+
       expect((await contract.getMatch(id)).phase).to.eq(Phase.AwaitingFinal);
       await finalizeMatch(contract, id);
     });
@@ -475,6 +475,47 @@ describe("HushHoard", function () {
       await grab(contract, alice, id, 1);
       await time.increase(61);
       await expect(contract.forceResolve(id)).to.be.revertedWithCustomError(contract, "WrongPhase");
+    });
+  });
+
+  describe("ghosts", function () {
+    it("worst-case noise fits in euint8", async function () {
+      const ghostRange = Number(await contract.GHOST_GRAB_RANGE());
+      const rounds = Number(await contract.MAX_ROUNDS());
+      const maxGrab = Number(await contract.MAX_GRAB());
+      expect(ghostRange).to.eq(8);
+      expect(maxGrab * rounds + Number(await contract.SOLO_GHOSTS()) * ghostRange * rounds).to.eq(168);
+      expect(Number(await contract.MAX_SEATS()) * maxGrab * rounds).to.eq(160);
+    });
+
+    it("grab 1 to 8 coins while inside", async function () {
+      this.timeout(300_000);
+      const grabs: number[] = [];
+      for (let game = 0; game < 4; game++) {
+        await contract.connect(alice).createSolo();
+        const id = await lastMatchId(contract);
+        let m = await contract.getMatch(id);
+        while (m.phase === Phase.Acting) {
+          await grab(contract, alice, id, 1);
+          await resolveRound(contract, id);
+          m = await contract.getMatch(id);
+        }
+        await finalizeMatch(contract, id);
+        const seats = await contract.getSeats(id);
+        for (const g of [seats[1], seats[2]]) {
+          for (let r = 0; r < Number(m.round); r++) {
+            const v = Number(g.clearGrabs[r]);
+            if (v > 0) grabs.push(v);
+          }
+        }
+      }
+      expect(Math.min(...grabs)).to.be.gte(1);
+      expect(Math.max(...grabs)).to.be.lte(8);
+      // With dozens of samples, a grab above the old maximum of 4 is all but certain.
+      expect(grabs.some((v) => v > 4)).to.eq(true);
+      console.log(
+        `      ${grabs.length} ghost grabs, mean ${(grabs.reduce((a, b) => a + b, 0) / grabs.length).toFixed(2)}`,
+      );
     });
   });
 
@@ -505,14 +546,14 @@ describe("HushHoard", function () {
         const t = Number(m.clearThreshold);
         const rounds = Number(m.round);
 
-        // Ghost behaviour: 1..4 coins while inside, 0 forever after leaving.
+        // Ghost behaviour: 1..8 coins while inside, 0 forever after leaving.
         for (const g of [seats[1], seats[2]]) {
           let left = false;
           for (let r = 0; r < rounds; r++) {
             const v = Number(g.clearGrabs[r]);
             if (left) expect(v).to.eq(0);
             else if (v === 0) left = true;
-            else expect(v).to.be.within(1, 4);
+            else expect(v).to.be.within(1, 8);
           }
         }
 
