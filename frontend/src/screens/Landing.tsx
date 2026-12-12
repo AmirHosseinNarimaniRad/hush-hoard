@@ -1,3 +1,4 @@
+import { sprite } from "../assets";
 type Props = {
   onPlaySolo: () => void;
   onPlayFriends: () => void;
@@ -29,12 +30,12 @@ export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
         <div className="hero-backdrop" aria-hidden />
         <p className="eyebrow">A confidential heist on the Zama Protocol</p>
         <h1 className="logo" aria-label="Hush Hoard">
-          <img className="logo-coin" src="/sprites/coin.webp" alt="" />
+          <img className="logo-coin" src={sprite("coin")} alt="" />
           <span className="logo-sign">
             <span className="logo-hush">Hush</span>
             <span className="logo-hoard">Hoard</span>
           </span>
-          <img className="logo-coin" src="/sprites/coin.webp" alt="" />
+          <img className="logo-coin" src={sprite("coin")} alt="" />
         </h1>
         <p className="tagline">
           You don't know when the dragon wakes.
@@ -43,9 +44,9 @@ export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
         </p>
 
         <div className="hero-scene" aria-hidden>
-          <img className="hero-thief hero-thief-left" src="/sprites/thief-orange.webp" alt="" />
-          <img className="hero-dragon" src="/sprites/dragon-asleep.webp" alt="" />
-          <img className="hero-thief hero-thief-right" src="/sprites/thief-purple.webp" alt="" />
+          <img className="hero-thief hero-thief-left" src={sprite("thief-orange")} alt="" />
+          <img className="hero-dragon" src={sprite("dragon-asleep")} alt="" />
+          <img className="hero-thief hero-thief-right" src={sprite("thief-purple")} alt="" />
         </div>
 
         <div className="cta">
@@ -64,7 +65,7 @@ export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
         <ol className="steps">
           {STEPS.map((step, i) => (
             <li key={step.title} className="step">
-              <img className="step-sprite" src={`/sprites/${step.sprite}.webp`} alt="" />
+              <img className="step-sprite" src={sprite(step.sprite)} alt="" />
               <div>
                 <h3>
                   <span className="step-number">{i + 1}</span> {step.title}
@@ -75,7 +76,7 @@ export function Landing({ onPlaySolo, onPlayFriends, busy }: Props) {
           ))}
         </ol>
         <p className="secret-note">
-          <img src="/sprites/icon-lock.webp" alt="" width="32" height="40" />
+          <img src={sprite("icon-lock")} alt="" width="32" height="40" />
           The dragon's wake threshold and every grab are encrypted on-chain with fully homomorphic encryption. The
           contract compares them every round, yet nobody can read them, not even the deployer. At the end, everything is
           revealed with a proof.

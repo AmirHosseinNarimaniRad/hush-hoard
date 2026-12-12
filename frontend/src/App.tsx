@@ -1,25 +1,54 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { sprite } from "./assets";
 import { ContractStatus } from "./components/ContractStatus";
 import { WalletBanners } from "./components/WalletBanners";
 import { WalletButton } from "./components/WalletButton";
 import { Landing } from "./screens/Landing";
+import { SoloHome, SoloMatch } from "./screens/Solo";
 import { useWallet } from "./wallet";
 
-type Screen = { name: "landing" } | { name: "solo" } | { name: "friends" };
+type Screen = { name: "landing" } | { name: "solo" } | { name: "match"; id: bigint } | { name: "friends" };
+
+/** Hash routes keep the match in the URL, so a refresh (or a shared link) lands back in it. */
+function parseHash(hash: string): Screen {
+  const m = hash.match(/^#\/solo\/(\d+)$/);
+  if (m) return { name: "match", id: BigInt(m[1]) };
+  if (hash === "#/solo") return { name: "solo" };
+  if (hash === "#/friends") return { name: "friends" };
+  return { name: "landing" };
+}
+
+function toHash(s: Screen): string {
+  return s.name === "match" ? `#/solo/${s.id}` : s.name === "landing" ? "#/" : `#/${s.name}`;
+}
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ name: "landing" });
+  const [screen, setScreen] = useState<Screen>(() => parseHash(window.location.hash));
   const wallet = useWallet();
 
-  async function go(next: Screen) {
-    if (await wallet.ensureReady()) setScreen(next);
+  useEffect(() => {
+    const onHash = () => setScreen(parseHash(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  function navigate(next: Screen) {
+    window.location.hash = toHash(next);
+    setScreen(next);
   }
+
+  async function go(next: Screen) {
+    if (await wallet.ensureReady()) navigate(next);
+  }
+
+  const needsWallet = screen.name === "solo" || screen.name === "match";
+  const ready = wallet.isConnected && !wallet.isWrongNetwork;
 
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setScreen({ name: "landing" })}>
-          <img src="/sprites/sack-full.webp" alt="" width="32" height="36" />
+        <button className="brand" onClick={() => navigate({ name: "landing" })}>
+          <img src={sprite("sack-full")} alt="" width="32" height="36" />
           <span>Hush Hoard</span>
         </button>
         <WalletButton />
@@ -33,11 +62,24 @@ export default function App() {
           onPlayFriends={() => go({ name: "friends" })}
         />
       )}
-      {screen.name !== "landing" && (
+      {needsWallet && !ready && (
         <main className="placeholder">
-          <h2>{screen.name === "solo" ? "Solo match" : "Lobby"}</h2>
-          <p>This screen is next on the build list.</p>
-          <button className="btn btn-secondary" onClick={() => setScreen({ name: "landing" })}>
+          <h2>Connect to keep playing</h2>
+          <p>Your match lives on Sepolia. Connect the wallet you played with to pick it up.</p>
+          <button className="btn btn-primary" onClick={() => wallet.ensureReady()} disabled={wallet.isConnecting || wallet.isSwitching}>
+            {wallet.isConnected ? "Switch to Sepolia" : "Connect wallet"}
+          </button>
+        </main>
+      )}
+      {screen.name === "solo" && ready && <SoloHome onOpen={(id) => navigate({ name: "match", id })} />}
+      {screen.name === "match" && ready && (
+        <SoloMatch key={screen.id.toString()} id={screen.id} onPlayAgain={() => navigate({ name: "solo" })} />
+      )}
+      {screen.name === "friends" && (
+        <main className="placeholder">
+          <h2>Lobby</h2>
+          <p>Matches with friends are coming next. Solo mode is ready.</p>
+          <button className="btn btn-secondary" onClick={() => navigate({ name: "landing" })}>
             Back
           </button>
         </main>
