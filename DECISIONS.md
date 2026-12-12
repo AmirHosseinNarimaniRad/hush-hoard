@@ -4,51 +4,53 @@ Decisions made while working autonomously, newest last. Each entry: what, why, h
 
 ## 2026-12-12
 
-1. **Secret scan before publishing.** Ran `gitleaks git --log-opts=--all` over the full history
-   (10 commits, no leaks) and `gitleaks dir` over the working tree. The only working-tree hits were
-   two false positives in `frontend/dist/` (minified library code), which is git-ignored and never
-   committed. Also grepped history for `.env` files, 64-hex keys and 12-word mnemonics: none.
+1. **Secret scan before publishing.** Ran `gitleaks git --log-opts=--all` over the full history (10 commits, no leaks)
+   and `gitleaks dir` over the working tree. The only working-tree hits were two false positives in `frontend/dist/`
+   (minified library code), which is git-ignored and never committed. Also grepped history for `.env` files, 64-hex keys
+   and 12-word mnemonics: none.
 2. **Repo visibility.** The repo was already public when I checked, so no visibility change was needed.
-3. **Merged `feat/contract` into `main` by fast-forward** (no merge commit; `origin/main` was an
-   ancestor). `feat/contract` is also pushed and kept.
+3. **Merged `feat/contract` into `main` by fast-forward** (no merge commit; `origin/main` was an ancestor).
+   `feat/contract` is also pushed and kept.
 4. **GitHub Pages enabled with `build_type=workflow`** via `gh api`. Site:
-   https://amirhosseinnarimanirad.github.io/hush-hoard/ — verified HTTP 200, assets under
-   `/hush-hoard/`, all sprites load.
-5. **The local test wallet bridge (`scripts/dev-wallet-bridge.ts`) stays uncommitted** (listed in
-   `.git/info/exclude`): it exposes a signing key over localhost HTTP and is only for my own testing.
+   https://amirhosseinnarimanirad.github.io/hush-hoard/ — verified HTTP 200, assets under `/hush-hoard/`, all sprites
+   load.
+5. **The local test wallet bridge (`scripts/dev-wallet-bridge.ts`) stays uncommitted** (listed in `.git/info/exclude`):
+   it exposes a signing key over localhost HTTP and is only for my own testing.
 6. **Quick play = a second wagmi connector.** The session wallet is an in-page EIP-1193 provider
-   (`frontend/src/session.ts`) registered as `injected({ target: { id: "session", provider } })`.
-   The game and the Zama SDK sign through wagmi either way, so no game code knows which wallet is
-   in use. The key is generated with viem and kept in `localStorage`; the UI says it is
-   testnet-only. Reconnects silently on reload.
-7. **Funding talks to MetaMask directly** (`window.ethereum`, one `eth_sendTransaction`) instead of a
-   second wagmi connection, so the game never switches away from the session wallet. Default top-up
-   is 0.01 ETH: a solo match is ~30M gas, so this covers one even at ~0.3 gwei (Sepolia is near
-   0 gwei today). The page asks for a top-up below 0.002 ETH.
-8. **"Return leftover ETH" sends to the address that funded the wallet** (remembered in
-   `localStorage`), or asks MetaMask for its address if the wallet was funded from a faucet. It
-   reserves 2× the current fee cap for the 21k-gas transfer, so a little dust stays behind.
-9. **Disconnecting the session wallet keeps its key**, so a player can return to an unfinished
-   match. Disconnecting MetaMask clears the decryption permit, as before.
-10. **Landing now offers Quick play first**, then "Play solo with MetaMask", then friends. Quick play
-    is the default for people without a wallet too (it can be funded from a faucet).
-11. **Preloading.** The SDK has no "preload" call, but `sdk.relayer.fetchFheEncryptionKeyBytes()`
-    fetches and caches the public key and CRS (1.7 s); the app calls it in the background on load.
-    Measured: the first encryption took 8.1 s and later ones 6.3 s, so preloading alone only saves
-    the first move ~3.5 s.
-12. **Speculative encryption** (`frontend/src/game/preparedGrabs.ts`). Encryption runs in a worker
-    (0 ms main-thread stall measured), so the Lair encrypts the selected chip amount while the
-    player is still deciding. Each prepared ciphertext is used at most once (reusing one would put
-    an identical handle on-chain and reveal that two grabs were equal). Measured on the live site:
-    "Encrypting your grab" went from ~10 s to 0.0 s.
-13. **coi-serviceworker kept.** With COOP/COEP the SDK uses threads: 6.3 s → 3.5 s per encryption
-    (12-core Mac). GitHub Pages cannot send headers, so `frontend/public/coi-serviceworker.js`
-    (v0.1.7, MIT, vendored) adds them; it reloads the page once on first visit. Verified live:
-    `crossOriginIsolated === true`, all images, RPC reads, the relayer and the Quick play wallet
-    work. MetaMask injects through its extension content script and signs in its own window, so
-    COOP/COEP do not affect it; **not verified with a real MetaMask** (no extension in my browser).
-    Escape hatch: add `?nocoi` to the URL to unregister the worker.
-14. **Lagging RPC nodes.** The public Sepolia RPC is load-balanced; right after a block one node can
-    be a block behind. Seen twice: a queued move's simulation, and once the wallet's own gas
-    estimation, reverted with `WrongPhase`. `sendTx` now retries simulate+send (never after
-    broadcast) for up to ~12 s, and also recognises the raw selector `0x05fb5e1b`.
+   (`frontend/src/session.ts`) registered as `injected({ target: { id: "session", provider } })`. The game and the Zama
+   SDK sign through wagmi either way, so no game code knows which wallet is in use. The key is generated with viem and
+   kept in `localStorage`; the UI says it is testnet-only. Reconnects silently on reload.
+7. **Funding talks to MetaMask directly** (`window.ethereum`, one `eth_sendTransaction`) instead of a second wagmi
+   connection, so the game never switches away from the session wallet. Default top-up is 0.01 ETH: a solo match is ~30M
+   gas, so this covers one even at ~0.3 gwei (Sepolia is near 0 gwei today). The page asks for a top-up below 0.002 ETH.
+8. **"Return leftover ETH" sends to the address that funded the wallet** (remembered in `localStorage`), or asks
+   MetaMask for its address if the wallet was funded from a faucet. It reserves 2× the current fee cap for the 21k-gas
+   transfer, so a little dust stays behind.
+9. **Disconnecting the session wallet keeps its key**, so a player can return to an unfinished match. Disconnecting
+   MetaMask clears the decryption permit, as before.
+10. **Landing now offers Quick play first**, then "Play solo with MetaMask", then friends. Quick play is the default for
+    people without a wallet too (it can be funded from a faucet).
+11. **Preloading.** The SDK has no "preload" call, but `sdk.relayer.fetchFheEncryptionKeyBytes()` fetches and caches the
+    public key and CRS (1.7 s); the app calls it in the background on load. Measured: the first encryption took 8.1 s
+    and later ones 6.3 s, so preloading alone only saves the first move ~3.5 s.
+12. **Speculative encryption** (`frontend/src/game/preparedGrabs.ts`). Encryption runs in a worker (0 ms main-thread
+    stall measured), so the Lair encrypts the selected chip amount while the player is still deciding. Each prepared
+    ciphertext is used at most once (reusing one would put an identical handle on-chain and reveal that two grabs were
+    equal). Measured on the live site: "Encrypting your grab" went from ~10 s to 0.0 s.
+13. **coi-serviceworker kept.** With COOP/COEP the SDK uses threads: 6.3 s → 3.5 s per encryption (12-core Mac). GitHub
+    Pages cannot send headers, so `frontend/public/coi-serviceworker.js` (v0.1.7, MIT, vendored) adds them; it reloads
+    the page once on first visit. Verified live: `crossOriginIsolated === true`, all images, RPC reads, the relayer and
+    the Quick play wallet work. MetaMask injects through its extension content script and signs in its own window, so
+    COOP/COEP do not affect it; **not verified with a real MetaMask** (no extension in my browser). Escape hatch: add
+    `?nocoi` to the URL to unregister the worker.
+14. **Lagging RPC nodes.** The public Sepolia RPC is load-balanced; right after a block one node can be a block behind.
+    Seen twice: a queued move's simulation, and once the wallet's own gas estimation, reverted with `WrongPhase`.
+    `sendTx` now retries simulate+send (never after broadcast) for up to ~12 s, and also recognises the raw selector
+    `0x05fb5e1b`.
+
+15. **"8 quiet rounds" mock test searches for a quiet history** instead of changing the contract.
+    Ghosts are random, so the test snapshots before each round and replays a round (after mining
+    blocks, which changes the mock's seed) when it would wake the dragon, restarting the match if a
+    round has no quiet outcome. After a rollback it mines past the old head, because the mock
+    coprocessor reads events from its last processed block. It exercises the largest reveal (25
+    values); `finalizeMatch` costs ~383k gas on the mock. Stable over 5 consecutive full-suite runs.

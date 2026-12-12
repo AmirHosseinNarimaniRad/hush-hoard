@@ -1,6 +1,6 @@
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
-import { time } from "@nomicfoundation/hardhat-network-helpers";
+import { mine, takeSnapshot, time } from "@nomicfoundation/hardhat-network-helpers";
 import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
 import { HushHoard } from "../types";
@@ -575,6 +575,94 @@ describe("HushHoard", function () {
           `      solo #${game + 1}: T=${t}, rounds=${rounds}, woke=${m.woke}, ${desc}, max action gas=${gas.reduce((a, b) => (a > b ? a : b))}`,
         );
       }
+    });
+  });
+
+  describe("full solo match, 8 quiet rounds", function () {
+    it("the dragon never wakes, every thief escapes, and the largest reveal (25 values) settles", async function () {
+      this.timeout(600_000);
+      // Ghosts are random, so search for a quiet history: before each round take a snapshot; if the
+      // round would wake the dragon, roll back, mine a block (the mock's random seed mixes in the
+      // previous blockhash and timestamp) and play the round again. The player grabs every round,
+      // which gives the biggest possible reveal: threshold + 8 player grabs + 16 ghost grabs.
+      // If a round finds no quiet outcome (the noise is already too close to the threshold), the
+      // search starts over with a new match.
+      const amounts = [1, 2, 1, 1, 2, 1, 1, 1];
+      // The mock coprocessor reads events from the last block it processed onwards, so after a
+      // rollback the chain must move past the old head before new events are seen again.
+      async function rewind(snapshot: Awaited<ReturnType<typeof takeSnapshot>>, extra: number) {
+        const head = await ethers.provider.getBlockNumber();
+        await snapshot.restore();
+        await mine(head - (await ethers.provider.getBlockNumber()) + 1 + extra);
+      }
+      const start = await takeSnapshot();
+      let id = 0n;
+      let retries = 0;
+      let matches = 0;
+      search: for (; ; matches++) {
+        expect(matches, "no quiet 8-round match found").to.be.lessThan(40);
+        if (matches > 0) await rewind(start, matches);
+        await contract.connect(alice).createSolo();
+        id = await lastMatchId(contract);
+        for (let r = 1; r <= 8; r++) {
+          for (let attempt = 0; ; attempt++) {
+            if (attempt === 25) continue search;
+            const snap = await takeSnapshot();
+            await grab(contract, alice, id, amounts[r - 1]);
+            const { woke } = await decryptRound(contract, id);
+            if (!woke) break;
+            await rewind(snap, attempt);
+            retries++;
+          }
+          expect(await resolveRound(contract, id)).to.eq(false);
+          const view = await contract.getMatch(id);
+          expect(view.woke).to.eq(false);
+          if (r < 8) {
+            expect(view.phase).to.eq(Phase.Acting);
+            expect(view.round).to.eq(r + 1);
+          }
+        }
+        break;
+      }
+
+      let m = await contract.getMatch(id);
+      expect(m.phase).to.eq(Phase.AwaitingFinal);
+      expect(m.round).to.eq(8);
+      expect(m.wakeRound).to.eq(0);
+
+      const handles = await contract.revealHandles(id);
+      expect(handles.length).to.eq(1 + 8 + 16);
+      const { values, proof } = await decryptFinal(contract, id);
+      const tx = await contract.finalizeMatch(id, values, proof);
+      const gas = (await tx.wait())!.gasUsed;
+      await expect(tx).to.emit(contract, "MatchFinished");
+
+      m = await contract.getMatch(id);
+      const seats = await contract.getSeats(id);
+      expect(m.phase).to.eq(Phase.Finished);
+      expect(m.woke).to.eq(false);
+      // Nobody was caught: after 8 quiet rounds everyone still inside escapes.
+      for (const s of seats) expect(s.escaped).to.eq(true);
+      expect(seats[0].finalBag).to.eq(amounts.reduce((a, b) => a + b, 0));
+      expect(await bagOf(id, 0, alice)).to.eq(BigInt(seats[0].finalBag));
+
+      // The reveal agrees with every public round result: the noise never reached the threshold.
+      const t = Number(m.clearThreshold);
+      expect(t).to.be.within(24, 55);
+      let noise = 0;
+      for (let r = 0; r < 8; r++) {
+        for (const s of seats) noise += Number(s.clearGrabs[r]);
+        expect(noise).to.be.lessThan(t, `round ${r + 1}`);
+      }
+      // Winners: the largest bag among escapees (ties share).
+      const top = Math.max(...seats.map((s) => Number(s.finalBag)));
+      expect(m.topBag).to.eq(top);
+      const mask = seats.reduce((acc, s, i) => (Number(s.finalBag) === top ? acc | (1 << i) : acc), 0);
+      expect(await contract.winnerMask(id)).to.eq(mask);
+      console.log(
+        `      8 quiet rounds: T=${t}, final noise=${noise}, bags=${seats.map((s) => s.finalBag).join("/")}, ` +
+          `winners=0b${mask.toString(2)}, round retries=${retries}, restarts=${matches}, finalizeMatch gas (25 values)=${gas}`,
+      );
     });
   });
 
