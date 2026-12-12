@@ -51,7 +51,12 @@ export function Confession({ game, onPlayAgain }: { game: Game; onPlayAgain: () 
           <p className="eyebrow">The confession</p>
           <h1>{headline}</h1>
           <p>
-            {c.woke ? `The dragon woke in round ${c.wakeRound}.` : "The dragon slept through all eight rounds."} Its threshold was{" "}
+            {c.woke
+              ? `The dragon woke in round ${c.wakeRound}.`
+              : c.rounds >= 8
+                ? "The dragon slept through all eight rounds."
+                : `The dragon never woke. The match ended after round ${c.rounds}, once no player was left inside.`}{" "}
+            Its threshold was{" "}
             <strong>{c.threshold}</strong> coins of noise.
           </p>
         </div>

@@ -28,6 +28,10 @@ export const zamaConfig = createZamaConfig({
   chains: [{ ...sepoliaFhe, network: rpcUrl }],
   wagmiConfig,
   relayers: { [sepoliaFhe.id]: web() },
+  // A page load starts "disconnected" until wagmi reconnects; with the default, that wipes the
+  // permit and every returning player signs again. Permits are keyed per address, and the
+  // Disconnect button clears them explicitly.
+  clearCredentialsOnWalletChange: false,
 });
 
 export const queryClient = new QueryClient();

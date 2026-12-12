@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sprite } from "../assets";
 import { PrivateValue } from "../components/PrivateValue";
 import { EXPLORER, FAUCET_URL } from "../config";
@@ -17,6 +17,17 @@ const MOODS = [
 export function Lair({ game }: { game: Game }) {
   const { state, me, flight, result, queued, notice, canAct } = game;
   const [amount, setAmount] = useState(3);
+  const controlsRef = useRef<HTMLElement>(null);
+
+  // On a phone the waiting panel pushes the buttons below the fold: bring them back once the
+  // round is verified and the next move is open.
+  const verifiedRound = flight?.step === "verified" ? flight.round : null;
+  useEffect(() => {
+    const el = controlsRef.current;
+    if (verifiedRound === null || !el) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > window.innerHeight) el.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [verifiedRound]);
 
   if (!state || !me) return null;
   const { match } = state;
@@ -27,7 +38,9 @@ export function Lair({ game }: { game: Game }) {
   const resolving = flight !== null && flight.step !== "verified";
   const dragon = wokeKnown ? "dragon-awake" : resolving ? "dragon-peek" : "dragon-asleep";
 
-  const roundLabel = Math.min(match.round, MAX_ROUNDS);
+  // A quiet, verified round means the next one has effectively begun, even before finalizeRound lands.
+  const quietAhead = match.phase === Phase.AwaitingRound && result?.round === match.round && !result.woke;
+  const roundLabel = Math.min(match.round + (quietAhead ? 1 : 0), MAX_ROUNDS);
 
   return (
     <main className="lair">
@@ -74,7 +87,7 @@ export function Lair({ game }: { game: Game }) {
         </div>
       )}
 
-      <section className="controls">
+      <section className="controls" ref={controlsRef}>
         <div className="bag-panel">
           <img src={sprite("sack-full")} alt="" />
           <div>

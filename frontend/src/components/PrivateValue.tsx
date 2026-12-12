@@ -1,8 +1,9 @@
-import { useDecryptValues, useGrantPermit, useHasPermit } from "@zama-fhe/react-sdk";
+import { useQuery } from "@tanstack/react-query";
+import { useGrantPermit, useHasPermit, useZamaSDK } from "@zama-fhe/react-sdk";
 import type { ReactNode } from "react";
 import type { Hex } from "viem";
 import { HUSH_HOARD_ADDRESS } from "../config";
-import { ZERO_HANDLE } from "../game/chain";
+import { ZERO_HANDLE, clearOf } from "../game/chain";
 import { walletErrorMessage } from "../wallet";
 
 const CONTRACTS = [HUSH_HOARD_ADDRESS];
@@ -45,9 +46,21 @@ export function PrivateValue({ handle, children, lockedLabel }: Props) {
 }
 
 function Decrypted({ handle, children }: { handle: Hex; children: (value: number) => ReactNode }) {
-  const { data, isLoading, error, refetch } = useDecryptValues([{ encryptedValue: handle, contractAddress: HUSH_HOARD_ADDRESS }]);
+  const sdk = useZamaSDK();
+  // Handles are immutable per value, so a decrypted handle never needs refetching.
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["user-decrypt", handle],
+    queryFn: async () => {
+      const values = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: HUSH_HOARD_ADDRESS }]);
+      const v = clearOf(values, handle);
+      if (v === undefined) throw new Error("The relayer returned no value for this handle.");
+      return Number(v as bigint);
+    },
+    staleTime: Infinity,
+    retry: 2,
+  });
   if (isLoading) return <span className="private-loading">Decrypting…</span>;
-  if (error)
+  if (error || data === undefined)
     return (
       <span className="private-error">
         Could not decrypt.{" "}
@@ -56,7 +69,5 @@ function Decrypted({ handle, children }: { handle: Hex; children: (value: number
         </button>
       </span>
     );
-  const key = data && Object.keys(data).find((k) => k.toLowerCase() === handle.toLowerCase());
-  const value = key ? Number(data![key as Hex]) : undefined;
-  return value === undefined ? null : <>{children(value)}</>;
+  return <>{children(data)}</>;
 }

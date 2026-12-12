@@ -1198,6 +1198,10 @@ img {
 }
 
 @media (max-width: 720px) {
+  .actor-ghost figcaption {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
   .stage {
     grid-template-columns: 0.8fr 1.4fr 1fr;
     min-height: 200px;

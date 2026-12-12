@@ -102,6 +102,8 @@ export async function readRevealHandles(id: bigint): Promise<Hex[]> {
   return [...(await readContract(wagmiConfig, { ...base, functionName: "revealHandles", args: [id] }))];
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 type WriteName = "createSolo" | "grab" | "peek" | "flee" | "finalizeRound" | "finalizeMatch" | "forceResolve";
 
 /**
@@ -114,13 +116,24 @@ export async function sendTx(
   account: Hex,
   onSent?: (hash: Hex) => void,
 ): Promise<TransactionReceipt> {
-  const { request } = await simulateContract(wagmiConfig, {
-    ...base,
-    functionName,
-    args,
-    account,
-    // The function name is dynamic, so the generic overloads cannot be resolved statically.
-  } as never);
+  let request;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      ({ request } = await simulateContract(wagmiConfig, {
+        ...base,
+        functionName,
+        args,
+        account,
+        // The function name is dynamic, so the generic overloads cannot be resolved statically.
+      } as never));
+      break;
+    } catch (error) {
+      // The public RPC is load-balanced: right after a block, another node may still be one
+      // block behind and report the previous phase. Give it a few seconds to catch up.
+      if (revertName(error) !== "WrongPhase" || attempt >= 4) throw error;
+      await sleep(2500);
+    }
+  }
   const hash = await writeContract(wagmiConfig, request as never);
   onSent?.(hash);
   const receipt = await waitForTransactionReceipt(wagmiConfig, { hash, chainId: CHAIN.id });
@@ -140,8 +153,6 @@ export function revertName(error: unknown): string | undefined {
   }
   return undefined;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Public decryption with retries: right after a transaction the coprocessor may still be

@@ -68,6 +68,9 @@ export function useSoloGame(id: bigint) {
     refetchInterval: 8_000,
   });
   const state = query.data;
+  // Latest state for async code: a queued move starts right after a refresh, before React re-renders.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const [flight, setFlight] = useState<Flight | null>(null);
   const [result, setResult] = useState<RoundResult | null>(null);
@@ -80,6 +83,8 @@ export function useSoloGame(id: bigint) {
   const finalRef = useRef<FinalReveal | null>(null);
   const queuedRef = useRef<Move | null>(null);
   const busy = useRef(new Set<string>());
+  /** Set when this tab drove the match into the reveal, so the result is recorded without a click. */
+  const autoReveal = useRef(false);
 
   const putResult = (r: RoundResult | null) => {
     resultRef.current = r;
@@ -132,7 +137,8 @@ export function useSoloGame(id: bigint) {
         setNotice(null);
         const values = handles.map((h) => Number(clearOf(res.clearValues, h) as bigint));
         putFinal({ values, proof: res.decryptionProof, submit: "idle" });
-        if (auto) await submitFinalMatch();
+        // After a page refresh, wait for a click instead of opening the wallet unprompted.
+        if (auto || autoReveal.current) await submitFinalMatch();
       } catch (error) {
         setNotice(`Could not open the vault: ${friendly(error)}`);
       } finally {
@@ -171,6 +177,7 @@ export function useSoloGame(id: bigint) {
     }
     if (!ok) return;
 
+    autoReveal.current = true; // the refresh below may start the reveal from the recovery effect
     const fresh = await refresh();
     if (fresh.match.phase === Phase.AwaitingFinal) {
       putQueued(null);
@@ -206,8 +213,9 @@ export function useSoloGame(id: bigint) {
 
   const runMove = useCallback(
     async (move: Move) => {
-      if (!address || !state) return;
-      const round = state.match.round;
+      const current = stateRef.current;
+      if (!address || !current) return;
+      const round = current.match.round;
       setNotice(null);
       setFlight({ move, round, step: "sealing", detail: move.kind === "grab" ? "Encrypting your grab…" : undefined });
       try {
@@ -228,7 +236,7 @@ export function useSoloGame(id: bigint) {
         const pending = eventsOf(receipt).find((e) => e.eventName === "RoundPending");
         await refresh();
         if (!pending || pending.eventName !== "RoundPending") return setFlight(null);
-        setFlight((f) => (f ? { ...f, step: "listening", detail: undefined } : f));
+        setFlight((f) => (f ? { ...f, round: pending.args.round, step: "listening", detail: undefined } : f));
         await listen(pending.args.round, pending.args.wokeHandle, true);
       } catch (error) {
         const msg = friendly(error);
@@ -237,7 +245,7 @@ export function useSoloGame(id: bigint) {
         refresh().catch(() => {});
       }
     },
-    [address, id, listen, refresh, sdk, state],
+    [address, id, listen, refresh, sdk],
   );
   runMoveRef.current = runMove;
 

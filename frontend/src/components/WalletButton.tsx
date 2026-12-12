@@ -1,9 +1,11 @@
+import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { useDisconnect } from "wagmi";
 import { hasInjectedWallet, shortAddress, useWallet } from "../wallet";
 
 export function WalletButton() {
   const wallet = useWallet();
   const { disconnect } = useDisconnect();
+  const sdk = useZamaSDK();
 
   if (!wallet.isConnected) {
     if (!hasInjectedWallet()) {
@@ -29,7 +31,10 @@ export function WalletButton() {
       {wallet.balanceEth !== undefined && !wallet.isWrongNetwork && (
         <span className="wallet-balance">{Number(wallet.balanceEth).toFixed(3)} ETH</span>
       )}
-      <button className="link-button" onClick={() => disconnect()} aria-label="Disconnect wallet">
+      <button className="link-button" onClick={async () => {
+          await sdk.permits.clear().catch(() => {});
+          disconnect();
+        }} aria-label="Disconnect wallet">
         Disconnect
       </button>
     </div>
